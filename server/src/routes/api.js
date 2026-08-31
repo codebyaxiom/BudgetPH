@@ -70,6 +70,7 @@ router.delete('/wishlist/:id', wishlist.deleteWishlistItem);
 router.get('/savings', savings.getSavings);
 router.post('/savings', savings.createGoal);
 router.post('/savings/deposit', savings.depositToGoal);
+router.post('/savings/withdraw', savings.withdrawFromGoal);
 router.delete('/savings/:id', savings.deleteGoal);
 
 // Reports & Analytics

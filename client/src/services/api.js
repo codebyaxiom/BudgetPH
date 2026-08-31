@@ -78,6 +78,7 @@ export const deleteWishlistItem = (id) => request(`/wishlist/${id}`, { method: '
 export const fetchSavings = () => request('/savings');
 export const createSavingsGoal = (payload) => request('/savings', { method: 'POST', body: payload });
 export const depositToSavings = (payload) => request('/savings/deposit', { method: 'POST', body: payload });
+export const withdrawFromSavings = (payload) => request('/savings/withdraw', { method: 'POST', body: payload });
 export const deleteSavingsGoal = (id) => request(`/savings/${id}`, { method: 'DELETE' });
 
 // Reports & Analytics

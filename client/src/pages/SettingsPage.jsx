@@ -274,6 +274,33 @@ export function SettingsPage({ setActiveTab }) {
         </button>
       </div>
 
+      {/* Mobile PWA & App Installation Card */}
+      <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border border-emerald-300/80 dark:border-emerald-800/80 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-50 font-['Plus_Jakarta_Sans'] flex items-center gap-2">
+            <span className="text-lg">📱</span>
+            <span>{isTL ? 'I-install bilang Mobile / Desktop App (PWA)' : 'Install as Mobile / Desktop App (PWA)'}</span>
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xl">
+            {isTL 
+              ? 'Ang BudgetPH ay isang Progressive Web App (PWA). Pwede mo itong i-save sa iyong Home Screen sa Android, iOS, o Windows PC para ma-access nang full-screen at mabilis kahit offline.' 
+              : 'BudgetPH is a Progressive Web App (PWA). You can install it on your Android, iOS, or PC Home Screen for fast, full-screen offline access.'}
+          </p>
+        </div>
+        <button
+          onClick={() => {
+            alert(isTL 
+              ? 'Para i-install sa Mobile:\n1. Sa Chrome / Android: Pindutin ang tatlong tuldok (⋮) at piliin ang "Add to Home screen" / "Install app".\n2. Sa Safari / iPhone: Pindutin ang Share button (⎋) at piliin ang "Add to Home Screen".'
+              : 'To install on Mobile:\n1. Chrome / Android: Tap the three dots (⋮) and select "Add to Home screen" or "Install App".\n2. Safari / iPhone: Tap the Share button (⎋) and select "Add to Home Screen".'
+            );
+          }}
+          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition cursor-pointer flex items-center gap-2 flex-shrink-0"
+        >
+          <span>📱</span>
+          <span>{isTL ? 'Paano I-install' : 'How to Install'}</span>
+        </button>
+      </div>
+
       {/* Danger Zone: Reset Financial Data / Fresh Start */}
       <div className="bg-rose-50/60 dark:bg-rose-950/20 border-2 border-rose-500/30 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
         <div>

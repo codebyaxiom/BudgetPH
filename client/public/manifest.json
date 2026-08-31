@@ -1,0 +1,18 @@
+{
+  "name": "BudgetPH v2 — Pinoy AI Fintech Assistant",
+  "short_name": "BudgetPH",
+  "description": "AI-Powered Budget & Payday Assistant for Filipino Breadwinners",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#059669",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

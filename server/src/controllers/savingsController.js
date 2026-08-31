@@ -22,23 +22,91 @@ export async function getSavings(req, res) {
     
     const emergencyFundGoal = goals.find(g => g.type === 'emergency_fund');
     const emergencyFundAmount = emergencyFundGoal ? parseFloat(emergencyFundGoal.current_amount || 0) : 0;
-    const emergencyFundMonths = monthlyBills > 0 ? (emergencyFundAmount / monthlyBills).toFixed(1) : 0;
+    const emergencyFundMonths = monthlyBills > 0 ? (emergencyFundAmount / monthlyBills) : 0;
+
+    // Milestones (1 month, 3 months, 6 months)
+    const milestone1Month = monthlyBills;
+    const milestone3Months = monthlyBills * 3;
+    const milestone6Months = monthlyBills * 6;
+
+    const runwayMilestones = [
+      {
+        tier: '1_month',
+        label: '1 Month Starter Buffer',
+        label_tl: '1 Buwan na Panimulang Pondo',
+        target: milestone1Month,
+        is_reached: emergencyFundAmount >= milestone1Month,
+        progress_pct: Math.min(100, Math.round((emergencyFundAmount / milestone1Month) * 100))
+      },
+      {
+        tier: '3_months',
+        label: '3 Months Essential Safety Net',
+        label_tl: '3 Buwan na Matibay na Proteksyon',
+        target: milestone3Months,
+        is_reached: emergencyFundAmount >= milestone3Months,
+        progress_pct: Math.min(100, Math.round((emergencyFundAmount / milestone3Months) * 100))
+      },
+      {
+        tier: '6_months',
+        label: '6 Months Total Financial Fortress',
+        label_tl: '6 Buwan na Ganap na Katatagan',
+        target: milestone6Months,
+        is_reached: emergencyFundAmount >= milestone6Months,
+        progress_pct: Math.min(100, Math.round((emergencyFundAmount / milestone6Months) * 100))
+      }
+    ];
+
+    // Compute goal projections (paydays remaining)
+    const projectedGoals = goals.map(g => {
+      const cur = parseFloat(g.current_amount || 0);
+      const tgt = parseFloat(g.target_amount || 0);
+      const perPayday = parseFloat(g.per_payday_contribution || 0);
+      const remaining = Math.max(0, tgt - cur);
+      
+      let paydaysRemaining = null;
+      let estimatedCompletionDate = g.target_date || null;
+
+      if (perPayday > 0 && remaining > 0) {
+        paydaysRemaining = Math.ceil(remaining / perPayday);
+        const today = new Date();
+        // Assuming semi-monthly (15 days per payday)
+        const daysToAdd = paydaysRemaining * 15;
+        const estDate = new Date(today.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
+        if (!estimatedCompletionDate) {
+          estimatedCompletionDate = estDate.toISOString().split('T')[0];
+        }
+      }
+
+      return {
+        ...g,
+        current_amount: cur,
+        target_amount: tgt,
+        per_payday_contribution: perPayday,
+        remaining_to_save: remaining,
+        paydays_remaining: paydaysRemaining,
+        estimated_completion_date: estimatedCompletionDate,
+        progress_pct: tgt > 0 ? Math.min(100, Math.round((cur / tgt) * 100)) : 0
+      };
+    });
 
     res.json({
       success: true,
-      goals: goals.map(g => ({
-        ...g,
-        progress_pct: g.target_amount > 0 ? Math.min(100, Math.round((g.current_amount / g.target_amount) * 100)) : 0
-      })),
+      goals: projectedGoals,
+      runway_milestones: runwayMilestones,
       summary: {
         totalTarget,
         totalCurrent,
         totalPerPayday,
-        emergencyFundMonths: parseFloat(emergencyFundMonths),
-        monthlyBillsBenchmark: monthlyBills
+        emergencyFundAmount,
+        emergencyFundMonths: parseFloat(emergencyFundMonths.toFixed(1)),
+        monthlyBillsBenchmark: monthlyBills,
+        milestone1Month,
+        milestone3Months,
+        milestone6Months
       }
     });
   } catch (err) {
+    console.error('Error in getSavings:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 }
@@ -50,7 +118,7 @@ export async function createGoal(req, res) {
 
     const [result] = await pool.query(
       'INSERT INTO savings_goals (user_id, name, type, target_amount, current_amount, target_date, per_payday_contribution, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
-      [userId, name, type, target_amount, current_amount, target_date || null, per_payday_contribution]
+      [userId, name, type, parseFloat(target_amount), parseFloat(current_amount || 0), target_date || null, parseFloat(per_payday_contribution || 0)]
     );
 
     res.json({ success: true, message: 'Savings goal created', goalId: result.insertId });
@@ -75,6 +143,40 @@ export async function depositToGoal(req, res) {
     );
 
     res.json({ success: true, message: `Successfully deposited ₱${deposit.toLocaleString()}` });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+export async function withdrawFromGoal(req, res) {
+  try {
+    const userId = 1;
+    const { goal_id, amount, reason = 'Emergency expense' } = req.body;
+    const withdrawAmt = parseFloat(amount) || 0;
+
+    if (withdrawAmt <= 0) {
+      return res.status(400).json({ success: false, error: 'Withdrawal amount must be positive' });
+    }
+
+    const [goals] = await pool.query('SELECT * FROM savings_goals WHERE id = ? AND user_id = ?', [goal_id, userId]);
+    if (!goals[0]) {
+      return res.status(404).json({ success: false, error: 'Savings goal not found' });
+    }
+
+    const cur = parseFloat(goals[0].current_amount || 0);
+    const newBal = Math.max(0, cur - withdrawAmt);
+
+    await pool.query(
+      'UPDATE savings_goals SET current_amount = ? WHERE id = ? AND user_id = ?',
+      [newBal, goal_id, userId]
+    );
+
+    res.json({
+      success: true,
+      message: `Successfully withdrew ₱${withdrawAmt.toLocaleString()} from "${goals[0].name}"`,
+      remaining_amount: newBal,
+      reason
+    });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
