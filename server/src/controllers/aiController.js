@@ -381,8 +381,8 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       ];
 
       try {
-        const primaryModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
-        const modelList = [primaryModel, 'openai/gpt-oss-20b', 'qwen/qwen3.6-27b', 'groq/compound'];
+        const primaryModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
+        const modelList = [primaryModel, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'groq/compound-mini'];
         let successfulModel = '';
         
         for (const mName of modelList) {

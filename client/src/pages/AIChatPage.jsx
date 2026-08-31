@@ -68,6 +68,50 @@ export function AIChatPage({ setActiveTab }) {
     reader.readAsDataURL(file);
   };
 
+  const handlePaste = (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.indexOf('image') !== -1) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            setAttachedImage({
+              file,
+              previewUrl: event.target.result,
+              base64: event.target.result,
+              name: file.name || `screenshot-${Date.now().toString().slice(-4)}.png`,
+              size: (file.size / 1024).toFixed(1) + ' KB'
+            });
+          };
+          reader.readAsDataURL(file);
+          break;
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    const handleGlobalPaste = (e) => {
+      // If user pasted an image anywhere on the page, capture it into chat attachment
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+          handlePaste(e);
+          break;
+        }
+      }
+    };
+
+    window.addEventListener('paste', handleGlobalPaste);
+    return () => window.removeEventListener('paste', handleGlobalPaste);
+  }, []);
+
   const handleRemoveImage = () => {
     setAttachedImage(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1018,6 +1062,7 @@ export function AIChatPage({ setActiveTab }) {
               e.preventDefault();
               handleSend();
             }}
+            onPaste={handlePaste}
             className="relative rounded-2xl sm:rounded-3xl border border-slate-300/80 dark:border-slate-700/80 bg-white dark:bg-slate-800/90 shadow-sm focus-within:ring-2 focus-within:ring-emerald-500/50 focus-within:border-emerald-500/80 transition-all p-2 sm:p-2.5"
           >
             {/* Attached Image Preview Pill */}
@@ -1056,12 +1101,13 @@ export function AIChatPage({ setActiveTab }) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               placeholder={
                 activeChannel === 'wants'
                   ? (isTL ? 'I-chat ang gustong bilhin (hal: Sapatos ₱2,500 pero ipon muna)...' : 'Type a want or wishlist item (e.g. Shoes ₱2,500)...')
                   : activeChannel === 'obligations'
-                    ? (isTL ? 'I-chat ang bill/utang o mag-upload ng resibo/listahan...' : 'Type a bill/loan or upload a receipt/list...')
-                    : (isTL ? 'Mag-chat sa AI Copilot (hal: Pumasok na sahod ko ₱20k, Lunch ₱250)...' : 'Message your AI Co-Pilot (e.g. Received pay ₱20k, Lunch ₱250)...')
+                    ? (isTL ? 'I-chat ang bill/utang o mag-paste / upload ng resibo/listahan...' : 'Type a bill/loan or paste / upload a receipt...')
+                    : (isTL ? 'Mag-chat sa AI Copilot (Ctrl+V para mag-paste ng image o screenshot)...' : 'Message your AI Co-Pilot (Ctrl+V to paste image or screenshot)...')
               }
               className="w-full px-2 py-1.5 bg-transparent border-0 text-sm focus:outline-none resize-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-medium max-h-48 leading-relaxed scrollbar-thin"
               style={{ minHeight: '40px' }}
