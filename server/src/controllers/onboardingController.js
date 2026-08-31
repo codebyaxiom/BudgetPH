@@ -88,27 +88,28 @@ export async function completeFastTrackOnboarding(req, res) {
 
     if (Array.isArray(bills) && bills.length > 0) {
       for (const bill of bills) {
-        const amount = parseFloat(bill.amount) || 0;
-        if (amount > 0) {
-          totalObligations += amount;
-          const [obRes] = await connection.query(
-            `INSERT INTO obligations (user_id, name, category, amount, due_day, cutoff_assignment, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, 1)`,
-            [
-              userId,
-              bill.name || 'Monthly Bill',
-              bill.category || 'other',
-              amount,
-              bill.due_day || 15,
-              bill.cutoff_assignment || 'auto'
-            ]
-          );
-          insertedObligations.push({
-            id: obRes.insertId,
-            name: bill.name,
-            amount
-          });
-        }
+        if (!bill.name) continue;
+        const amount = Math.max(0, parseFloat(bill.amount) || 0);
+        totalObligations += amount;
+        const [obRes] = await connection.query(
+          `INSERT INTO obligations (user_id, name, category, amount, due_day, cutoff_assignment, is_active, is_variable, notes)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          [
+            userId,
+            bill.name || 'Monthly Bill',
+            bill.category || 'other',
+            amount,
+            bill.due_day || 15,
+            bill.cutoff_assignment || 'auto',
+            amount === 0 ? 1 : (bill.is_variable ? 1 : 0),
+            amount === 0 ? 'Amount pending actual bill receipt / next payment' : (bill.notes || null)
+          ]
+        );
+        insertedObligations.push({
+          id: obRes.insertId,
+          name: bill.name,
+          amount
+        });
       }
     }
 

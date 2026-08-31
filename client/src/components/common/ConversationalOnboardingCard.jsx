@@ -125,7 +125,6 @@ export function ConversationalOnboardingCard({ onComplete, setActiveTab }) {
         next_payday_date: computedNextPayday,
         nextPaydayDate: computedNextPayday,
         bills: selectedBills
-          .filter(b => parseFloat(b.amount) > 0)
           .map(b => ({
             name: isTL ? (b.labelTl || b.labelEn) : (b.labelEn || b.labelTl),
             amount: parseFloat(b.amount) || 0,
@@ -362,12 +361,27 @@ export function ConversationalOnboardingCard({ onComplete, setActiveTab }) {
       {step === 4 && (
         <form onSubmit={handleSubmit} className="space-y-3 animate-in fade-in duration-150">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-              {isTL ? 'Piliin o i-edit ang iyong mga regular na bills:' : 'Select or edit your recurring bills:'}
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-bold">
+              {isTL ? 'Piliin ang iyong mga regular na bills at bayarin:' : 'Select your recurring bills & commitments:'}
             </p>
             <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400">
               Total: ₱{totalBills.toLocaleString()}
             </span>
+          </div>
+
+          {/* 💡 Previous Bill Estimate & Optional Amount Notice */}
+          <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-800/80 text-[11px] text-emerald-900 dark:text-emerald-200 leading-relaxed flex items-start gap-2">
+            <span className="text-sm leading-none mt-0.5">💡</span>
+            <div>
+              <p className="font-extrabold">
+                {isTL ? 'Estimate ng Nakaraang Bill (Opsyonal ang Halaga)' : 'Previous Bill Estimate (Amount is Optional)'}
+              </p>
+              <p className="opacity-90 mt-0.5 text-[10.5px]">
+                {isTL 
+                  ? 'Ilagay ang tinatayang halaga mula sa iyong nakaraang bill. Kung hindi mo na maalala o wala ang lumang resibo ngayon, HINDI ito required—i-click lang ang bill chip at iwanang blangko o ₱0. Ang layunin dito ay malaman kung ano-anong obligasyon ang mayroon ka. Maa-update natin ang eksaktong halaga sa susunod mong pagbayad.'
+                  : 'Enter an estimate based on your last bill. If you don\'t recall the exact amount, no need to search for past receipts—amount is NOT required (leave blank or ₱0). We only need to list your active obligations now, and we will capture the exact amount next time you pay.'}
+              </p>
+            </div>
           </div>
 
           {/* Compact Chips Grid */}
@@ -378,8 +392,8 @@ export function ConversationalOnboardingCard({ onComplete, setActiveTab }) {
                 onClick={() => toggleBill(b.id)}
                 className={`p-2 rounded-xl border text-xs transition flex items-center justify-between cursor-pointer ${
                   b.selected
-                    ? 'border-emerald-500/80 bg-emerald-50/50 dark:bg-emerald-950/30 text-slate-900 dark:text-slate-100 font-bold'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/30 text-slate-400 opacity-60'
+                    ? 'border-emerald-500/80 bg-emerald-50/50 dark:bg-emerald-950/30 text-slate-900 dark:text-slate-100 font-bold shadow-xs'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/30 text-slate-400 opacity-60 hover:opacity-80'
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -392,8 +406,9 @@ export function ConversationalOnboardingCard({ onComplete, setActiveTab }) {
                   <input
                     type="number"
                     value={b.amount}
+                    placeholder="0"
                     onChange={(e) => updateBillAmount(b.id, e.target.value)}
-                    className="w-14 px-1 py-0.5 text-xs font-bold rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-right focus:ring-1 focus:ring-emerald-500"
+                    className="w-16 px-1.5 py-0.5 text-xs font-bold rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-right focus:ring-1 focus:ring-emerald-500 placeholder:text-slate-400"
                   />
                   {b.isCustom && (
                     <button
@@ -423,8 +438,8 @@ export function ConversationalOnboardingCard({ onComplete, setActiveTab }) {
                 type="number"
                 value={newBillAmount}
                 onChange={(e) => setNewBillAmount(e.target.value)}
-                placeholder="₱ Amount"
-                className="w-20 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold"
+                placeholder={isTL ? '₱ Halaga (Opsyonal)' : '₱ Amount (Optional)'}
+                className="w-28 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold"
               />
               <button
                 type="button"

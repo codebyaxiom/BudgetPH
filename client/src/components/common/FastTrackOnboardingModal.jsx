@@ -91,7 +91,7 @@ export function FastTrackOnboardingModal({ isOpen, onClose }) {
   };
 
   const updateBillAmount = (id, newAmount) => {
-    setBills(prev => prev.map(b => b.id === id ? { ...b, amount: parseFloat(newAmount) || 0 } : b));
+    setBills(prev => prev.map(b => b.id === id ? { ...b, amount: newAmount === '' ? '' : (parseFloat(newAmount) || 0) } : b));
   };
 
   const updateBillDueDay = (id, newDay) => {
@@ -299,9 +299,24 @@ export function FastTrackOnboardingModal({ isOpen, onClose }) {
           /* ================= STEP 2: QUICK BILLS & EDITABLE DUE DATES ================= */
           <form onSubmit={handleSubmit} className="space-y-4 animate-in slide-in-from-right-4 duration-200">
             <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-2.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-2 font-medium">
                 {t('step2_instructions')}
               </p>
+
+              {/* 💡 Previous Bill Notice Banner */}
+              <div className="p-3 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-800/80 text-[11px] text-emerald-900 dark:text-emerald-200 leading-relaxed flex items-start gap-2.5 mb-3">
+                <span className="text-base leading-none mt-0.5">💡</span>
+                <div>
+                  <p className="font-extrabold text-xs">
+                    {language === 'tl' ? 'Estimate ng Nakaraang Bill (Opsyonal ang Halaga)' : 'Previous Bill Estimate (Amount is Optional)'}
+                  </p>
+                  <p className="opacity-90 mt-0.5 text-[11px]">
+                    {language === 'tl'
+                      ? 'Ilagay ang tinatayang halaga mula sa iyong nakaraang bill. Kung hindi mo na maalala o wala ang lumang resibo ngayon, HINDI ito required—iwanang blangko o ₱0. Ang layunin ay mailista ang iyong mga aktibong obligasyon; maa-update natin ang eksaktong halaga sa susunod mong pagbayad.'
+                      : 'Enter an estimate based on your last bill. If you don\'t recall the exact amount, no need to search for past receipts—the amount is NOT required (leave blank or ₱0). We only need to list your active obligations now, and we will capture the exact amount next time you pay.'}
+                  </p>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto p-1">
                 {bills.map((b) => {
@@ -359,8 +374,9 @@ export function FastTrackOnboardingModal({ isOpen, onClose }) {
                             <input
                               type="number"
                               value={b.amount}
+                              placeholder="0"
                               onChange={(e) => updateBillAmount(b.id, e.target.value)}
-                              className="w-16 text-xs font-black text-right text-slate-900 dark:text-slate-50 bg-transparent focus:outline-none"
+                              className="w-16 text-xs font-black text-right text-slate-900 dark:text-slate-50 bg-transparent focus:outline-none placeholder:text-slate-400"
                             />
                           </div>
                         </div>
