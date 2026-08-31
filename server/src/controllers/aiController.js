@@ -1,6 +1,7 @@
 import pool from '../config/db.js';
 import { getActivePaydayCycle, getCycleBudgetMetrics } from '../utils/calculator.js';
 import { aiToolDefinitions, executeAiTool } from '../utils/aiTools.js';
+import { scanImageWithOcr } from '../utils/ocrScanner.js';
 import axios from 'axios';
 import dotenv from 'dotenv';
 dotenv.config();
@@ -222,6 +223,15 @@ export async function sendMessage(req, res) {
 
     let snapshot = await getUserFinancialSnapshot(userId);
 
+    let ocrData = null;
+    if (image_data) {
+      try {
+        ocrData = await scanImageWithOcr(image_data);
+      } catch (ocrErr) {
+        console.warn('OCR scan error (continuing):', ocrErr.message);
+      }
+    }
+
     const apiKey = (process.env.GROQ_API_KEY || '').trim();
     let aiResponse = '';
     let usedEngine = 'local';
@@ -367,9 +377,12 @@ WANTS & WISHLIST BUFFER (${snapshot.pending_wishlist_count} items, Total: ₱${N
 
 When you execute a tool, warmly confirm the exact details in your response.`;
 
-      const textPrompt = image_data
-        ? `${cleanMsg}\n[Attached Item/Document Context: User attached an image or screenshot for "${cleanMsg}"]`
-        : cleanMsg;
+      let textPrompt = cleanMsg;
+      if (ocrData && ocrData.rawText) {
+        textPrompt = `${cleanMsg}\n\n[ATTACHED IMAGE OCR ANALYSIS (Extracted text from user photo/screenshot):\n${ocrData.rawText}\nDetected Amounts: ${ocrData.detectedPrices.map(p => `₱${p}`).join(', ')}\n]`;
+      } else if (image_data) {
+        textPrompt = `${cleanMsg}\n[Attached Item/Document Context: User attached an image or screenshot for "${cleanMsg}"]`;
+      }
 
       const messages = [
         { role: 'system', content: systemPrompt },
@@ -594,10 +607,11 @@ When you execute a tool, warmly confirm the exact details in your response.`;
           : `🎉 **Ledger updated!** The debt has been marked as **Forgiven / Waived** with ₱0 remaining balance.`;
       }
       // 0.2 Check for Wishlist / Wants Delay Buffer
-      else if (msg.includes('wishlist') || msg.includes('gusto ko') || msg.includes('i want') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin') || msg.includes('screwdriver') || msg.includes('screw driver') || channel === 'wants') {
-        const { amount: amt } = parseTaglishAmountAndDueDay(msg, 199, 15);
+      else if (msg.includes('wishlist') || msg.includes('gusto ko') || msg.includes('i want') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin') || msg.includes('screwdriver') || msg.includes('screw driver') || ocrData?.rawText?.toLowerCase().includes('screwdriver') || channel === 'wants') {
+        const defaultPrice = ocrData?.detectedPrices?.[0] || 199;
+        const { amount: amt } = parseTaglishAmountAndDueDay(msg, defaultPrice, 15);
         let itemName = 'Wishlist Item';
-        if (msg.includes('screw driver') || msg.includes('screwdriver')) itemName = 'Screwdriver Set';
+        if (msg.includes('screw driver') || msg.includes('screwdriver') || ocrData?.rawText?.toLowerCase().includes('screwdriver')) itemName = '115 in 1 Screwdriver Set';
         else if (msg.includes('sapatos') || msg.includes('shoes')) itemName = 'Shoes';
         else if (msg.includes('damit') || msg.includes('clothes')) itemName = 'Clothes';
         else if (msg.includes('phone') || msg.includes('cellphone')) itemName = 'Phone';
