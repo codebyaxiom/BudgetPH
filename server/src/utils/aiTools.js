@@ -1286,6 +1286,7 @@ export async function executeAiTool(name, args, userId = 1) {
             name,
             estimated_amount: numAmt,
             priority,
+            status: 'pending',
             notes
           }
         };

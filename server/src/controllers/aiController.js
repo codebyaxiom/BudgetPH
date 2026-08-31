@@ -276,11 +276,20 @@ CRITICAL GROUND TRUTH & PRIVACY RULES:
 - NEVER EVER ask the user for their "User ID", "Account ID", or internal database keys. The system handles all authentication automatically in the background.
 - When the user mentions paying a bill (e.g. "electricity", "kuryente", "meralco", "wifi", "internet"), IMMEDIATELY call the 'mark_bill_paid' tool.
 
-CRITICAL EXPENSE VS. WISHLIST RULES:
-- 'log_expense': ONLY call if the user ALREADY spent money, paid for something, or completed a purchase (e.g. "Kumain sa Jollibee ₱250", "Nagbayad ng pamasahe ₱50", "Binili ko kanina ₱500").
-- 'add_to_wishlist': Call whenever the user expresses a DESIRE, WANT, or FUTURE PURCHASE they are considering or holding off on (e.g. "Gusto ko sanang bilhin ang sapatos ₱2,500", "Plano kong bumili ng phone cooler ₱500 pero ipon muna", "May gusto akong bilhin"). NEVER call 'log_expense' if they are just considering or wanting to buy it!
-- 'evaluate_wants_affordability': Call when user asks what wants they can afford this cycle or payday (e.g. "Anong wants ang pwede kong bilhin ngayong sahod?").
-- 'buy_wishlist_item': Call ONLY when the user explicitly confirms they have now purchased a previously saved wishlist item (e.g. "Binili ko na yung sapatos sa wishlist").
+CRITICAL PINOY SLANG & FINANCIAL COLLOQUIALISMS DISAMBIGUATION:
+1. "PAUTANG" / "PINAUTANG" / "PALUWAL" / "ABONADO" (Lending Money Out / Fronting Cash):
+   - When user says "Pinautang ko si Joel ₱1,500", "Paluwal muna ako ng ₱1,200 sa dinner", or "Abonado ako sa supplies ₱800", this is a RECEIVABLE ASSET ('debt_type: receivable').
+   - NEVER call 'log_expense'!
+2. "UTANG" / "HIRAM" (Borrowing Money):
+   - When user says "May utang ako kay Maria", "Nanghiram ako kay Kuya", or "5-6 loan ₱5k", set 'debt_type: payable'.
+3. "SINUKLIAN" / "BINAYARAN AKO" (Receiving Debt Repayment):
+   - When someone pays back money they owed the user, call 'mark_bill_paid' or 'record_utang_payment'.
+4. "KALAHATI MUNA" / "PARTIAL" (Underpayment / Installment Payment):
+   - When user pays less than the full bill, call 'mark_bill_paid' with the exact amount paid. The system will automatically mark it as 'partially_paid' and keep the remaining balance active.
+5. "PINATAWAD" / "WAIVED" (Debt Forgiveness):
+   - Call 'waive_or_forgive_debt' to clear the balance to ₱0 without logging an expense.
+6. "GUSTO KONG BILHIN" / "IPON MUNA" / "BALAK KONG KUNIN" (Impulse Wants):
+   - Call 'add_to_wishlist'. NEVER call 'log_expense' on future or conditional wants!
 
 INTERACTIVE CO-PLANNING & INTERVIEW PROTOCOL (Claude / ChatGPT Style):
 - When the user asks to plan something (e.g. budgeting for a student/child, debt payoff plan, saving for a goal, or major lifestyle expenses):
@@ -463,8 +472,59 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         'december': 12, 'disyembre': 12, 'dec': 12
       };
 
+      // 0. Check for Pautang / Paluwal / Abonado (Lending money out / Fronting cash)
+      if (msg.includes('pinautang') || msg.includes('pautang') || msg.includes('nagpautang') || msg.includes('paluwal') || msg.includes('abonado')) {
+        const amtMatch = msg.match(/\d+[\d,]*/);
+        const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1000;
+        
+        let personName = 'Kaibigan';
+        if (msg.includes('joel')) personName = 'Joel';
+        else if (msg.includes('mark')) personName = 'Mark';
+        else if (msg.includes('maria')) personName = 'Maria';
+        else if (msg.includes('tessie')) personName = 'Tessie';
+
+        actionReceipt = await executeAiTool('add_obligation_or_debt', {
+          name: `Pautang kay ${personName}`,
+          amount: amt,
+          due_day: 30,
+          category: 'personal',
+          debt_type: 'receivable',
+          notes: 'Pautang / Paluwal collectible'
+        }, userId);
+
+        aiResponse = isTL
+          ? `✅ **Naitala bilang Pautang (Receivable Asset)!**\n- **Pangalan:** ${personName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Type:** Sisingilin sa sahod (Hindi ito ibinawas bilang expense!).`
+          : `✅ **Recorded as Pautang (Receivable Asset)!**\n- **Debtor:** ${personName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Type:** Collectible on payday (Not deducted as an expense!).`;
+      }
+      // 0.1 Check for Debt Forgiveness / Waiver
+      else if (msg.includes('pinatawad') || msg.includes('patawarin') || msg.includes('waived') || msg.includes('forgive')) {
+        let billTarget = 'utang';
+        if (msg.includes('maria')) billTarget = 'Maria';
+        else if (msg.includes('joel')) billTarget = 'Joel';
+        
+        actionReceipt = await executeAiTool('waive_or_forgive_debt', { bill_name: billTarget, notes: 'Pinatawad / Waived' }, userId);
+        aiResponse = isTL
+          ? `🎉 **Na-update na ang ledger!** Ang utang ay minarkahang **Pinatawad (Forgiven)** na may ₱0 natitirang balanse.`
+          : `🎉 **Ledger updated!** The debt has been marked as **Forgiven / Waived** with ₱0 remaining balance.`;
+      }
+      // 0.2 Check for Wishlist / Wants Delay Buffer
+      else if (msg.includes('wishlist') || msg.includes('gusto ko sanang') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin')) {
+        const amtMatch = msg.match(/\d+[\d,]*/);
+        const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1500;
+        
+        actionReceipt = await executeAiTool('add_to_wishlist', {
+          name: 'Wishlist Item',
+          estimated_amount: amt,
+          priority: 'medium',
+          notes: 'Saved to wishlist buffer'
+        }, userId);
+
+        aiResponse = isTL
+          ? `🛍️ **Nai-save sa Wants & Wishlist Delay Buffer!**\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Status:** Pending (I-rereview sa susunod na sahod para iwas-impulse buying).`
+          : `🛍️ **Saved to Wants & Wishlist Delay Buffer!**\n- **Amount:** ₱${amt.toLocaleString()}\n- **Status:** Pending (Will be reviewed on payday to protect your daily budget).`;
+      }
       // 1. Check for Advance Payment / Debt Settlement
-      if ((msg.includes('advance') || msg.includes('bayad') || msg.includes('paid')) && (msg.includes('utang') || msg.includes('bill') || msg.includes('month') || msg.includes('buwan'))) {
+      else if ((msg.includes('advance') || msg.includes('bayad') || msg.includes('paid') || msg.includes('sinuklian')) && (msg.includes('utang') || msg.includes('bill') || msg.includes('month') || msg.includes('buwan') || msg.includes('hiniram'))) {
         const amtMatch = msg.match(/\d+[\d,]*/);
         const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 0;
         
@@ -478,7 +538,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         aiResponse = actionReceipt.summary;
       }
       // 2. Check for Adding Utang / Installment Bill / Regular Obligation
-      else if (msg.includes('utang') || msg.includes('loan') || msg.includes('bill') || msg.includes('bayarin')) {
+      else if (msg.includes('utang') || msg.includes('loan') || msg.includes('bill') || msg.includes('bayarin') || msg.includes('5-6')) {
         const amtMatch = msg.match(/\d+[\d,]*/);
         const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1000;
         
