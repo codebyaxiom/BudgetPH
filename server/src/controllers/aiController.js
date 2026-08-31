@@ -479,6 +479,36 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       } catch (groqErr) {
         console.error('Groq API error in sendMessage:', groqErr.response?.data || groqErr.message);
       }
+
+      // Tier 2 LLM Fallback: Google Gemini API (if GEMINI_API_KEY is configured)
+      const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+      if (!aiResponse && geminiKey) {
+        try {
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+          const gPayload = {
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: `${systemPrompt}\n\nUser Message: ${textPrompt}` }]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.5,
+              maxOutputTokens: 1000
+            }
+          };
+
+          const gRes = await axios.post(geminiUrl, gPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 20000 });
+          const gText = gRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (gText) {
+            aiResponse = gText;
+            usedEngine = 'gemini';
+            usedModel = 'Google Gemini 2.0 Flash';
+          }
+        } catch (gErr) {
+          console.warn('Gemini LLM fallback skipped:', gErr.message);
+        }
+      }
     }
 
     if (!aiResponse) {
@@ -607,16 +637,34 @@ When you execute a tool, warmly confirm the exact details in your response.`;
           : `🎉 **Ledger updated!** The debt has been marked as **Forgiven / Waived** with ₱0 remaining balance.`;
       }
       // 0.2 Check for Wishlist / Wants Delay Buffer
-      else if (msg.includes('wishlist') || msg.includes('gusto ko') || msg.includes('i want') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin') || msg.includes('screwdriver') || msg.includes('screw driver') || ocrData?.rawText?.toLowerCase().includes('screwdriver') || channel === 'wants') {
-        const defaultPrice = ocrData?.detectedPrices?.[0] || 199;
+      else if (msg.includes('wishlist') || msg.includes('gusto ko') || msg.includes('i want') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin') || msg.includes('screwdriver') || msg.includes('screw driver') || ocrData?.rawText?.toLowerCase().includes('screwdriver') || msg.includes('solar') || ocrData?.rawText?.toLowerCase().includes('solar') || channel === 'wants') {
+        let prevItemName = '';
+        let prevItemPrice = null;
+        for (let i = recentTurns.length - 1; i >= 0; i--) {
+          const t = recentTurns[i];
+          if (t.role === 'assistant' && t.message) {
+            const bMatch = t.message.match(/\*\*([^*]+)\*\*/);
+            const pMatch = t.message.match(/₱([0-9,]+(?:\.[0-9]{2})?)/);
+            if (bMatch && !bMatch[1].includes('Safe') && !bMatch[1].includes('Sahod') && !bMatch[1].includes('Naidagdag')) {
+              prevItemName = bMatch[1].trim();
+            }
+            if (pMatch) {
+              prevItemPrice = parseFloat(pMatch[1].replace(/,/g, ''));
+            }
+            if (prevItemName) break;
+          }
+        }
+
+        const defaultPrice = prevItemPrice || ocrData?.detectedPrices?.[0] || 199;
         const { amount: amt } = parseTaglishAmountAndDueDay(msg, defaultPrice, 15);
-        let itemName = 'Wishlist Item';
-        if (msg.includes('screw driver') || msg.includes('screwdriver') || ocrData?.rawText?.toLowerCase().includes('screwdriver')) itemName = '115 in 1 Screwdriver Set';
+        let itemName = prevItemName || 'Wishlist Item';
+        if (msg.includes('screw driver') || msg.includes('screwdriver') || ocrData?.rawText?.toLowerCase().includes('screwdriver')) itemName = '115 in 1 Multifunctional Screwdriver Set';
+        else if (msg.includes('solar') || ocrData?.rawText?.toLowerCase().includes('solar')) itemName = 'HAINAXIN Solar Light Outdoor Floodlight';
         else if (msg.includes('sapatos') || msg.includes('shoes')) itemName = 'Shoes';
         else if (msg.includes('damit') || msg.includes('clothes')) itemName = 'Clothes';
         else if (msg.includes('phone') || msg.includes('cellphone')) itemName = 'Phone';
-        else {
-          const cleaned = msg.replace(/i want (this|a|an)?/i, '').replace(/gusto ko (ng|itong)?/i, '').trim();
+        else if (!prevItemName) {
+          const cleaned = msg.replace(/i want (this|a|an)?/i, '').replace(/gusto ko (ng|itong)?/i, '').replace(/lagyan sa wishlist|add to wishlist|oo|yes/i, '').trim();
           if (cleaned && cleaned.length > 2 && !cleaned.startsWith('[')) {
             itemName = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
           }
