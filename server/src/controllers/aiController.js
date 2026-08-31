@@ -463,27 +463,28 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       const msg = message.toLowerCase();
       const isTL = msg.includes('pwede') || msg.includes('bilhin') || msg.includes('bumili') || msg.includes('gastos') || msg.includes('magkano') || msg.includes('sahod') || msg.includes('utang') || msg.includes('bayad') || lang === 'tl';
 
-      // Month name mapper for installment debt recognition
-      const monthNames = {
-        'january': 1, 'enero': 1, 'jan': 1,
-        'february': 2, 'pebrero': 2, 'feb': 2,
-        'march': 3, 'marso': 3, 'mar': 3,
-        'april': 4, 'abril': 4, 'apr': 4,
-        'may': 5, 'mayo': 5,
-        'june': 6, 'hunyo': 6, 'jun': 6,
-        'july': 7, 'hulyo': 7, 'jul': 7,
-        'august': 8, 'agosto': 8, 'aug': 8,
-        'september': 9, 'setyembre': 9, 'sept': 9, 'sep': 9,
-        'october': 10, 'oktubre': 10, 'oct': 10,
-        'november': 11, 'nobyembre': 11, 'nov': 11,
-        'december': 12, 'disyembre': 12, 'dec': 12
-      };
+      // Strict Month name mapper with word boundaries to prevent matching substrings (e.g. 'mar' inside 'maria')
+      const monthMap = [
+        { name: 'December', nameTl: 'Disyembre', month: 12, regex: /\b(?:december|disyembre|dec)\b/i },
+        { name: 'November', nameTl: 'Nobyembre', month: 11, regex: /\b(?:november|nobyembre|nov)\b/i },
+        { name: 'October', nameTl: 'Oktubre', month: 10, regex: /\b(?:october|oktubre|oct)\b/i },
+        { name: 'September', nameTl: 'Setyembre', month: 9, regex: /\b(?:september|setyembre|sept|sep)\b/i },
+        { name: 'August', nameTl: 'Agosto', month: 8, regex: /\b(?:august|agosto|aug)\b/i },
+        { name: 'July', nameTl: 'Hulyo', month: 7, regex: /\b(?:july|hulyo|jul)\b/i },
+        { name: 'June', nameTl: 'Hunyo', month: 6, regex: /\b(?:june|hunyo|jun)\b/i },
+        { name: 'May', nameTl: 'Mayo', month: 5, regex: /\b(?:mayo|may)\b/i },
+        { name: 'April', nameTl: 'Abril', month: 4, regex: /\b(?:april|abril|apr)\b/i },
+        { name: 'March', nameTl: 'Marso', month: 3, regex: /\b(?:march|marso)\b/i }, // Strictly without 'mar' to avoid matching 'maria'
+        { name: 'February', nameTl: 'Pebrero', month: 2, regex: /\b(?:february|pebrero|feb)\b/i },
+        { name: 'January', nameTl: 'Enero', month: 1, regex: /\b(?:january|enero|jan)\b/i }
+      ];
 
-      // Smart Taglish parser to accurately separate due date (e.g. ika-30, sa 15) vs. amount (e.g. 1000, 2500)
+      // Smart Taglish parser to accurately separate due date (e.g. ika-30, every 30th day) vs. amount (e.g. 2000)
       const parseTaglishAmountAndDueDay = (text, defaultAmt = 1000, defaultDay = 15) => {
         const clean = text.toLowerCase();
         let detectedDueDay = defaultDay;
-        const dueMatch = clean.match(/(?:ika[\s-]*|sa\s+|day\s+|tuwing\s+)(\d{1,2})(?:\s*st|\s*nd|\s*rd|\s*th)?(?:\s*(?:na\s+araw|araw|ng\s+buwan|petsa))?/);
+        const dueMatch = clean.match(/(?:ika[\s-]*|sa\s+|day\s+|tuwing\s+|every\s+)(\d{1,2})(?:\s*st|\s*nd|\s*rd|\s*th)?(?:\s*(?:na\s+araw|day\s+of\s+the\s+month|day|araw|ng\s+buwan|petsa))?/i)
+          || clean.match(/(\d{1,2})(?:st|nd|rd|th)\s+day/i);
         if (dueMatch) {
           const dVal = parseInt(dueMatch[1]);
           if (dVal >= 1 && dVal <= 31) detectedDueDay = dVal;
@@ -494,7 +495,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         if (allNums.length > 0) {
           const nonDueNums = dueMatch ? allNums.filter(n => n !== detectedDueDay) : allNums;
           if (nonDueNums.length > 0) {
-            detectedAmount = nonDueNums[nonDueNums.length - 1];
+            detectedAmount = nonDueNums[0] >= 100 ? nonDueNums[0] : (nonDueNums[nonDueNums.length - 1] || defaultAmt);
           } else if (!dueMatch) {
             detectedAmount = allNums[0];
           }
@@ -579,9 +580,13 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         else if (msg.includes('rent') || msg.includes('upa')) billName = 'House Rent';
 
         let detectedEndMonth = null;
-        for (const [mKey, mVal] of Object.entries(monthNames)) {
-          if (msg.includes(mKey)) {
-            detectedEndMonth = mVal;
+        let detectedEndMonthName = '';
+        let detectedEndMonthNameTl = '';
+        for (const mItem of monthMap) {
+          if (mItem.regex.test(msg)) {
+            detectedEndMonth = mItem.month;
+            detectedEndMonthName = mItem.name;
+            detectedEndMonthNameTl = mItem.nameTl;
             break;
           }
         }
@@ -589,15 +594,15 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         actionReceipt = await executeAiTool('add_obligation_or_debt', {
           name: billName,
           amount: amt,
-          due_day: 15,
+          due_day: targetDueDay,
           category: msg.includes('utang') || msg.includes('loan') ? 'loan' : 'other',
           is_installment: Boolean(detectedEndMonth),
           end_month: detectedEndMonth
         }, userId);
 
         aiResponse = isTL
-          ? `✅ **Naitala na ang iyong bayarin!**\n- **Pangalan:** ${billName}\n- **Halaga:** ₱${amt.toLocaleString()} / buwan${detectedEndMonth ? ` (Hanggang Buwan ${detectedEndMonth})` : ''}\n- **Due Date:** Tuwing ika-15 ng buwan (pwede mong i-edit anytime sa Bills tab).`
-          : `✅ **Recorded your obligation!**\n- **Name:** ${billName}\n- **Amount:** ₱${amt.toLocaleString()} / month${detectedEndMonth ? ` (Until Month ${detectedEndMonth})` : ''}\n- **Due Date:** Every 15th of the month (editable anytime in the Bills tab).`;
+          ? `✅ **Naitala na ang iyong bayarin!**\n- **Pangalan:** ${billName}\n- **Halaga:** ₱${amt.toLocaleString()} / buwan${detectedEndMonth ? ` (Hanggang ${detectedEndMonthNameTl})` : ''}\n- **Due Date:** Tuwing ika-${targetDueDay} ng buwan (pwede mong i-edit anytime sa Bills tab).`
+          : `✅ **Recorded your obligation!**\n- **Name:** ${billName}\n- **Amount:** ₱${amt.toLocaleString()} / month${detectedEndMonth ? ` (Until ${detectedEndMonthName})` : ''}\n- **Due Date:** Every ${targetDueDay}th of the month (editable anytime in the Bills tab).`;
       }
       // 3. Check for local payday command
       else if (msg.includes('sahod') || msg.includes('salary') || msg.includes('payday')) {

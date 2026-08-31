@@ -768,61 +768,130 @@ export async function executeAiTool(name, args, userId = 1) {
         const debtType = args.debt_type || (name.toLowerCase().includes('pinautang') || name.toLowerCase().includes('pautang') || notes.toLowerCase().includes('pinautang') ? 'receivable' : 'payable');
         const cutoffAssignment = args.cutoff_assignment || (notes.toLowerCase().includes('hatiin') || notes.toLowerCase().includes('split') ? 'split' : 'auto');
 
-        const [res] = await pool.query(
-          `INSERT INTO obligations (
-            user_id, name, amount, category, due_day, cutoff_assignment, is_variable, is_active, notes,
-            is_installment, total_amount, remaining_balance, monthly_amount, end_month, end_year,
-            due_month, due_year, due_date, debt_type, status
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
-          [
-            userId, name, amount, category, dueDay, cutoffAssignment, isVariable, notes,
-            isInstallment, totalAmount, remainingBalance, amount, endMonth, endYear,
-            dueMonth, dueYear, dueDate, debtType
-          ]
+        // Helper to normalize entity names for duplicate detection (e.g. "Utang - Aunt Maria" == "Loan Aunt Maria" == "Aunt Maria Loan")
+        const normalizeEntityKey = (str) => {
+          return (str || '')
+            .toLowerCase()
+            .replace(/\b(utang\s*-\s*|utang\s*kay\s*|loan\s*-\s*|loan\s*kay\s*|loan\s*|utang\s*|bill\s*|installment\s*|ang\s*|sa\s*)\b/gi, '')
+            .replace(/[^a-z0-9]/g, '')
+            .trim();
+        };
+
+        const currentEntityKey = normalizeEntityKey(name);
+
+        // Check for existing active duplicate obligation
+        const [existingObs] = await pool.query(
+          `SELECT * FROM obligations WHERE user_id = ? AND is_active = 1`,
+          [userId]
         );
 
-        // Also synchronize to utang ledger table if this is a loan, debt, or receivable
-        if (category === 'loan' || debtType === 'receivable' || isInstallment) {
+        let existingMatch = null;
+        if (currentEntityKey.length >= 3) {
+          existingMatch = existingObs.find(o => {
+            const exKey = normalizeEntityKey(o.name);
+            return exKey === currentEntityKey || exKey.includes(currentEntityKey) || currentEntityKey.includes(exKey);
+          });
+        }
+
+        let obligationId;
+        let isUpdated = false;
+
+        if (existingMatch) {
+          // Smart Upsert: Update existing obligation to prevent duplicate cards
+          obligationId = existingMatch.id;
+          isUpdated = true;
+          await pool.query(
+            `UPDATE obligations
+             SET name = ?, amount = ?, category = ?, due_day = ?, cutoff_assignment = ?,
+                 is_variable = ?, notes = ?, is_installment = ?, total_amount = ?,
+                 remaining_balance = ?, monthly_amount = ?, end_month = ?, end_year = ?,
+                 due_month = ?, due_year = ?, due_date = ?, debt_type = ?, status = 'active'
+             WHERE id = ? AND user_id = ?`,
+            [
+              name, amount, category, dueDay, cutoffAssignment, isVariable, notes,
+              isInstallment, totalAmount, remainingBalance, amount, endMonth, endYear,
+              dueMonth, dueYear, dueDate, debtType, obligationId, userId
+            ]
+          );
+
+          // Also update matching utang record if present
           try {
             await pool.query(
-              `INSERT INTO utang (
-                user_id, direction, person_name, total_amount, amount_paid,
-                monthly_payment, due_date, due_day, category, cutoff_assignment, status, notes, is_settled
-              ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'active', ?, 0)`,
+              `UPDATE utang
+               SET person_name = ?, total_amount = ?, monthly_payment = ?, due_date = ?,
+                   due_day = ?, category = ?, cutoff_assignment = ?, notes = ?, status = 'active'
+               WHERE user_id = ? AND (LOWER(person_name) LIKE ? OR LOWER(description) LIKE ?) AND is_settled = 0`,
               [
-                userId,
-                debtType === 'receivable' ? 'they_owe' : 'i_owe',
-                name,
-                totalAmount,
-                isInstallment ? amount : null,
-                dueDate,
-                dueDay,
-                category === 'loan' ? 'personal' : 'other',
-                cutoffAssignment,
-                notes
+                name, totalAmount, isInstallment ? amount : null, dueDate, dueDay,
+                category === 'loan' ? 'personal' : 'other', cutoffAssignment, notes,
+                userId, `%${currentEntityKey}%`, `%${currentEntityKey}%`
               ]
             );
           } catch (syncErr) {
-            console.warn('Utang ledger sync note:', syncErr.message);
+            console.warn('Utang ledger sync update note:', syncErr.message);
+          }
+        } else {
+          // Insert new obligation
+          const [res] = await pool.query(
+            `INSERT INTO obligations (
+              user_id, name, amount, category, due_day, cutoff_assignment, is_variable, is_active, notes,
+              is_installment, total_amount, remaining_balance, monthly_amount, end_month, end_year,
+              due_month, due_year, due_date, debt_type, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+            [
+              userId, name, amount, category, dueDay, cutoffAssignment, isVariable, notes,
+              isInstallment, totalAmount, remainingBalance, amount, endMonth, endYear,
+              dueMonth, dueYear, dueDate, debtType
+            ]
+          );
+          obligationId = res.insertId;
+
+          // Synchronize to utang ledger table
+          if (category === 'loan' || debtType === 'receivable' || isInstallment) {
+            try {
+              await pool.query(
+                `INSERT INTO utang (
+                  user_id, direction, person_name, total_amount, amount_paid,
+                  monthly_payment, due_date, due_day, category, cutoff_assignment, status, notes, is_settled
+                ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'active', ?, 0)`,
+                [
+                  userId,
+                  debtType === 'receivable' ? 'they_owe' : 'i_owe',
+                  name,
+                  totalAmount,
+                  isInstallment ? amount : null,
+                  dueDate,
+                  dueDay,
+                  category === 'loan' ? 'personal' : 'other',
+                  cutoffAssignment,
+                  notes
+                ]
+              );
+            } catch (syncErr) {
+              console.warn('Utang ledger sync note:', syncErr.message);
+            }
           }
         }
 
         return {
           success: true,
-          action_type: 'add_obligation_or_debt',
-          summary: debtType === 'receivable'
-            ? `Added pautang (collectible): ${name} (₱${amount.toLocaleString()} due on ${dueMonth || 'next month'}/${dueDay}).`
-            : isInstallment
-              ? `Added installment debt: ${name} (₱${amount.toLocaleString()}/mo until ${endMonth}/${endYear}).`
-              : isVariable
-                ? `Added variable utility: ${name} (Estimated ₱${amount.toLocaleString()}/mo based on previous bills).`
-                : `Added obligation: ${name} (₱${amount.toLocaleString()}) due every ${dueDay}th.`,
+          action_type: isUpdated ? 'update_obligation' : 'add_obligation_or_debt',
+          summary: isUpdated
+            ? `Updated active obligation: ${name} (₱${amount.toLocaleString()}/mo, Due ${dueDay}th).`
+            : debtType === 'receivable'
+              ? `Added pautang (collectible): ${name} (₱${amount.toLocaleString()} due on ${dueMonth || 'next month'}/${dueDay}).`
+              : isInstallment
+                ? `Added installment debt: ${name} (₱${amount.toLocaleString()}/mo until ${endMonth}/${endYear}).`
+                : isVariable
+                  ? `Added variable utility: ${name} (Estimated ₱${amount.toLocaleString()}/mo based on previous bills).`
+                  : `Added obligation: ${name} (₱${amount.toLocaleString()}) due every ${dueDay}th.`,
           data: {
-            obligation_id: res.insertId,
+            obligation_id: obligationId,
             name,
             amount,
             due_day: dueDay,
+            is_updated: isUpdated,
             category,
             debt_type: debtType,
             cutoff_assignment: cutoffAssignment,
@@ -1258,18 +1327,33 @@ export async function executeAiTool(name, args, userId = 1) {
           memberId = ins.insertId;
         }
 
-        // Insert allowance
-        const [allowanceRes] = await pool.query(
-          'INSERT INTO allowances (user_id, family_member_id, amount, period, notes) VALUES (?, ?, ?, ?, ?)',
-          [userId, memberId, numAmt, period, notes]
+        // Upsert allowance for this family member
+        const [existingAllowance] = await pool.query(
+          'SELECT id FROM allowances WHERE user_id = ? AND family_member_id = ? LIMIT 1',
+          [userId, memberId]
         );
+
+        let allowanceId;
+        if (existingAllowance.length > 0) {
+          allowanceId = existingAllowance[0].id;
+          await pool.query(
+            'UPDATE allowances SET amount = ?, period = ?, notes = ? WHERE id = ?',
+            [numAmt, period, notes, allowanceId]
+          );
+        } else {
+          const [allowanceRes] = await pool.query(
+            'INSERT INTO allowances (user_id, family_member_id, amount, period, notes) VALUES (?, ?, ?, ?, ?)',
+            [userId, memberId, numAmt, period, notes]
+          );
+          allowanceId = allowanceRes.insertId;
+        }
 
         return {
           success: true,
           action_type: 'add_family_allowance',
-          summary: `Added allowance for ${name}: ₱${numAmt.toLocaleString()} (${period}).`,
+          summary: `Updated allowance for ${name}: ₱${numAmt.toLocaleString()} (${period}).`,
           data: {
-            allowance_id: allowanceRes.insertId,
+            allowance_id: allowanceId,
             member_id: memberId,
             name,
             role,
@@ -1380,20 +1464,41 @@ export async function executeAiTool(name, args, userId = 1) {
       case 'add_to_wishlist': {
         const { name, estimated_amount, priority = 'medium', notes = '' } = args;
         const numAmt = parseFloat(estimated_amount);
+        const cleanName = (name || '').trim();
 
-        const [ins] = await pool.query(
-          `INSERT INTO wishlist_items (user_id, name, estimated_amount, priority, status, notes)
-           VALUES (?, ?, ?, ?, 'pending', ?)`,
-          [userId, name, numAmt, priority, notes]
+        // Check for existing pending wishlist item with same name
+        const [existingWishlist] = await pool.query(
+          `SELECT id FROM wishlist_items WHERE user_id = ? AND status = 'pending' AND LOWER(name) = LOWER(?) LIMIT 1`,
+          [userId, cleanName]
         );
+
+        let wishlistId;
+        let isWishlistUpdate = false;
+        if (existingWishlist.length > 0) {
+          wishlistId = existingWishlist[0].id;
+          isWishlistUpdate = true;
+          await pool.query(
+            'UPDATE wishlist_items SET estimated_amount = ?, priority = ?, notes = ? WHERE id = ?',
+            [numAmt, priority, notes, wishlistId]
+          );
+        } else {
+          const [ins] = await pool.query(
+            `INSERT INTO wishlist_items (user_id, name, estimated_amount, priority, status, notes)
+             VALUES (?, ?, ?, ?, 'pending', ?)`,
+            [userId, cleanName, numAmt, priority, notes]
+          );
+          wishlistId = ins.insertId;
+        }
 
         return {
           success: true,
-          action_type: 'add_to_wishlist',
-          summary: `Added "${name}" (₱${numAmt.toLocaleString()}) [${priority.toUpperCase()} priority] to your Wants & Wishlist buffer.`,
+          action_type: isWishlistUpdate ? 'update_wishlist_item' : 'add_to_wishlist',
+          summary: isWishlistUpdate
+            ? `Updated "${cleanName}" (₱${numAmt.toLocaleString()}) [${priority.toUpperCase()} priority] in your Wants & Wishlist buffer.`
+            : `Added "${cleanName}" (₱${numAmt.toLocaleString()}) [${priority.toUpperCase()} priority] to your Wants & Wishlist buffer.`,
           data: {
-            wishlist_id: ins.insertId,
-            name,
+            wishlist_id: wishlistId,
+            name: cleanName,
             estimated_amount: numAmt,
             priority,
             status: 'pending',
@@ -1567,22 +1672,47 @@ export async function executeAiTool(name, args, userId = 1) {
         const numTarget = parseFloat(target_amount);
         const numCurrent = parseFloat(current_amount || 0);
         const numPerPayday = parseFloat(per_payday_contribution || 0);
+        const cleanName = (name || '').trim();
 
-        const [result] = await pool.query(
-          'INSERT INTO savings_goals (user_id, name, type, target_amount, current_amount, per_payday_contribution, target_date, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
-          [userId, name, type, numTarget, numCurrent, numPerPayday, target_date || null]
+        // Check for existing active savings goal with matching name or emergency type
+        const [existingGoals] = await pool.query(
+          `SELECT id FROM savings_goals WHERE user_id = ? AND is_active = 1 AND (LOWER(name) = LOWER(?) OR (type = 'emergency' AND ? = 'emergency')) LIMIT 1`,
+          [userId, cleanName, type]
         );
+
+        let goalId;
+        let isGoalUpdate = false;
+        if (existingGoals.length > 0) {
+          goalId = existingGoals[0].id;
+          isGoalUpdate = true;
+          await pool.query(
+            `UPDATE savings_goals 
+             SET name = ?, target_amount = ?, current_amount = COALESCE(?, current_amount),
+                 per_payday_contribution = ?, target_date = COALESCE(?, target_date)
+             WHERE id = ? AND user_id = ?`,
+            [cleanName, numTarget, numCurrent > 0 ? numCurrent : null, numPerPayday, target_date, goalId, userId]
+          );
+        } else {
+          const [result] = await pool.query(
+            'INSERT INTO savings_goals (user_id, name, type, target_amount, current_amount, per_payday_contribution, target_date, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
+            [userId, cleanName, type, numTarget, numCurrent, numPerPayday, target_date || null]
+          );
+          goalId = result.insertId;
+        }
 
         return {
           success: true,
-          action_type: 'create_savings_goal',
-          summary: `Created savings goal "${name}" with target ₱${numTarget.toLocaleString()}!`,
+          action_type: isGoalUpdate ? 'update_savings_goal' : 'create_savings_goal',
+          summary: isGoalUpdate
+            ? `Updated savings goal "${cleanName}" with target ₱${numTarget.toLocaleString()}!`
+            : `Created savings goal "${cleanName}" with target ₱${numTarget.toLocaleString()}!`,
           data: {
-            goal_id: result.insertId,
-            name,
+            goal_id: goalId,
+            name: cleanName,
             type,
             target_amount: numTarget,
-            current_amount: numCurrent
+            current_amount: numCurrent,
+            is_updated: isGoalUpdate
           }
         };
       }
