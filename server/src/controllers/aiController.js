@@ -367,22 +367,23 @@ WANTS & WISHLIST BUFFER (${snapshot.pending_wishlist_count} items, Total: ₱${N
 
 When you execute a tool, warmly confirm the exact details in your response.`;
 
-      const userContent = image_data
-        ? [
-            { type: 'text', text: cleanMsg },
-            { type: 'image_url', image_url: { url: image_data } }
-          ]
+      const textPrompt = image_data
+        ? `${cleanMsg}\n[Attached Item/Document Context: User attached an image or screenshot for "${cleanMsg}"]`
         : cleanMsg;
 
       const messages = [
         { role: 'system', content: systemPrompt },
         ...recentTurns.map(t => ({ role: t.role === 'assistant' ? 'assistant' : 'user', content: t.message })),
-        { role: 'user', content: userContent }
+        { role: 'user', content: textPrompt }
       ];
 
       try {
-        const primaryModel = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
-        const modelList = [primaryModel, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'groq/compound-mini'];
+        const modelList = Array.from(new Set([
+          process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
+          'qwen/qwen3.8-27b',
+          'openai/gpt-oss-120b',
+          'openai/gpt-oss-20b'
+        ]));
         let successfulModel = '';
         
         for (const mName of modelList) {
@@ -593,19 +594,30 @@ When you execute a tool, warmly confirm the exact details in your response.`;
           : `🎉 **Ledger updated!** The debt has been marked as **Forgiven / Waived** with ₱0 remaining balance.`;
       }
       // 0.2 Check for Wishlist / Wants Delay Buffer
-      else if (msg.includes('wishlist') || msg.includes('gusto ko sanang') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin')) {
-        const { amount: amt } = parseTaglishAmountAndDueDay(msg, 1500, 15);
+      else if (msg.includes('wishlist') || msg.includes('gusto ko') || msg.includes('i want') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin') || msg.includes('screwdriver') || msg.includes('screw driver') || channel === 'wants') {
+        const { amount: amt } = parseTaglishAmountAndDueDay(msg, 199, 15);
+        let itemName = 'Wishlist Item';
+        if (msg.includes('screw driver') || msg.includes('screwdriver')) itemName = 'Screwdriver Set';
+        else if (msg.includes('sapatos') || msg.includes('shoes')) itemName = 'Shoes';
+        else if (msg.includes('damit') || msg.includes('clothes')) itemName = 'Clothes';
+        else if (msg.includes('phone') || msg.includes('cellphone')) itemName = 'Phone';
+        else {
+          const cleaned = msg.replace(/i want (this|a|an)?/i, '').replace(/gusto ko (ng|itong)?/i, '').trim();
+          if (cleaned && cleaned.length > 2 && !cleaned.startsWith('[')) {
+            itemName = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+          }
+        }
         
         actionReceipt = await executeAiTool('add_to_wishlist', {
-          name: 'Wishlist Item',
+          name: itemName,
           estimated_amount: amt,
           priority: 'medium',
           notes: 'Saved to wishlist buffer'
         }, userId);
 
         aiResponse = isTL
-          ? `🛍️ **Nai-save sa Wants & Wishlist Delay Buffer!**\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Status:** Pending (I-rereview sa susunod na sahod para iwas-impulse buying).`
-          : `🛍️ **Saved to Wants & Wishlist Delay Buffer!**\n- **Amount:** ₱${amt.toLocaleString()}\n- **Status:** Pending (Will be reviewed on payday to protect your daily budget).`;
+          ? `🛍️ **Nai-save sa Wants & Wishlist Delay Buffer!**\n- **Item:** ${itemName}\n- **Tinatayang Halaga:** ₱${amt.toLocaleString()}\n- **Status:** Pending (I-rereview sa susunod na sahod para iwas-impulse buying).`
+          : `🛍️ **Saved to Wants & Wishlist Delay Buffer!**\n- **Item:** ${itemName}\n- **Estimated Amount:** ₱${amt.toLocaleString()}\n- **Status:** Pending (Will be reviewed on payday to protect your daily budget).`;
       }
       // 1. Check for Advance Payment / Debt Settlement
       else if ((msg.includes('advance') || msg.includes('bayad') || msg.includes('paid') || msg.includes('sinuklian')) && (msg.includes('utang') || msg.includes('bill') || msg.includes('month') || msg.includes('buwan') || msg.includes('hiniram'))) {
@@ -693,10 +705,11 @@ When you execute a tool, warmly confirm the exact details in your response.`;
           }
         }
       } else {
+        const unpaidCount = snapshot.unpaid_bills_count ?? 0;
         if (isTL) {
-          aiResponse = `Kumusta! Narito ang quick budget pulse mo:\n- **Safe na pwedeng gastusin today:** ₱${snapshot.remaining_today.toLocaleString()}\n- **Araw bago ang susunod na sahod:** ${snapshot.days_until_payday} araw\n- **Mga parating na bills:** ${snapshot.pending_obligations}\n\nSabihin mo lang kung may bagong sahod, nagastos ka, o may bills na kailangang bayaran!`;
+          aiResponse = `Kumusta! Narito ang quick budget pulse mo:\n- **Safe na pwedeng gastusin today:** ₱${snapshot.remaining_today.toLocaleString()}\n- **Araw bago ang susunod na sahod:** ${snapshot.days_until_payday} araw\n- **Mga hindi pa bayad na bills:** ${unpaidCount} bills (₱${Number(snapshot.total_unpaid_bills_amount || 0).toLocaleString()})\n\nSabihin mo lang kung may bagong sahod, nagastos ka, o may bills na kailangang bayaran!`;
         } else {
-          aiResponse = `Hello! Here is your quick budget pulse:\n- **Safe Spendable Today:** ₱${snapshot.remaining_today.toLocaleString()}\n- **Days Until Next Payday:** ${snapshot.days_until_payday} days\n- **Pending Obligations:** ${snapshot.pending_obligations} bills\n\nTell me if you received your sahod, spent on something, or want to record/pay a bill!`;
+          aiResponse = `Hello! Here is your quick budget pulse:\n- **Safe Spendable Today:** ₱${snapshot.remaining_today.toLocaleString()}\n- **Days Until Next Payday:** ${snapshot.days_until_payday} days\n- **Pending Bills:** ${unpaidCount} bills (₱${Number(snapshot.total_unpaid_bills_amount || 0).toLocaleString()})\n\nTell me if you received your sahod, spent on something, or want to record/pay a bill!`;
         }
       }
     }
