@@ -1,4 +1,4 @@
-﻿import pool from '../config/db.js';
+import pool from '../config/db.js';
 
 export function getDaysUntilNextPayday(nextPaydayDate) {
   if (!nextPaydayDate) return 0;
@@ -11,12 +11,21 @@ export function getDaysUntilNextPayday(nextPaydayDate) {
   return Math.max(0, diffDays);
 }
 
-export function getObligationStatus(dueDay, isPaid) {
+export function getClampedDueDay(year, month, dueDay) {
+  const maxDayInMonth = new Date(year, month, 0).getDate();
+  return Math.min(parseInt(dueDay, 10), maxDayInMonth);
+}
+
+export function getObligationStatus(dueDay, isPaid, month = null, year = null) {
   if (isPaid) return 'paid';
-  const today = new Date().getDate();
-  const due = parseInt(dueDay, 10);
-  if (due < today) return 'overdue';
-  if (due - today <= 3) return 'due-soon';
+  const now = new Date();
+  const currentMonth = month || (now.getMonth() + 1);
+  const currentYear = year || now.getFullYear();
+  const today = now.getDate();
+  const clampedDue = getClampedDueDay(currentYear, currentMonth, dueDay);
+  
+  if (clampedDue < today) return 'overdue';
+  if (clampedDue - today <= 3) return 'due-soon';
   return 'upcoming';
 }
 

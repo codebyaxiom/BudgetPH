@@ -14,11 +14,27 @@ export async function getAllowances(req, res) {
     `, [userId]);
 
     const activeCycle = await getActivePaydayCycle(userId);
-    const totalAllocated = allowances.reduce((sum, a) => sum + parseFloat(a.amount || 0), 0);
+    const cycleDays = 15; // standard semi-monthly cutoff days
+
+    const normalizedAllowances = allowances.map(a => {
+      const rawAmt = parseFloat(a.amount || 0);
+      let cycleAmt = rawAmt;
+      if (a.period === 'daily') {
+        cycleAmt = rawAmt * cycleDays;
+      } else if (a.period === 'monthly') {
+        cycleAmt = rawAmt / 2;
+      }
+      return {
+        ...a,
+        cycle_amount: cycleAmt
+      };
+    });
+
+    const totalAllocated = normalizedAllowances.reduce((sum, a) => sum + a.cycle_amount, 0);
 
     res.json({
       success: true,
-      allowances,
+      allowances: normalizedAllowances,
       familyMembers: members,
       totalAllocated,
       activeCycle

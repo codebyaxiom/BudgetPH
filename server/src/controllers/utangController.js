@@ -415,8 +415,25 @@ export async function generateReminder(req, res) {
     const totalAmt = parseFloat(u.total_amount || 0);
     const paidAmt = parseFloat(u.amount_paid || 0);
     const balance = Math.max(0, totalAmt - paidAmt);
+    const isAlreadySettled = Boolean(u.is_settled) || u.status === 'settled' || u.status === 'forgiven' || balance <= 0;
     const name = u.person_name || 'Kaibigan';
     const dueStr = u.due_date ? new Date(u.due_date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : 'sa takdang petsa';
+    const selectedLang = lang === 'en' ? 'en' : 'tl';
+
+    if (isAlreadySettled) {
+      const settledMsg = selectedLang === 'tl'
+        ? `Ang utang ni ${name} ay 100% bayad / settled na (₱0 balance). Hindi na kailangan mag-send ng singil reminder! 🎉`
+        : `The debt for ${name} is already 100% settled (₱0 balance). No payment reminder needed! 🎉`;
+      return res.json({
+        success: true,
+        person_name: name,
+        remaining_balance: 0,
+        is_settled: true,
+        tone,
+        lang: selectedLang,
+        message: settledMsg
+      });
+    }
 
     const templates = {
       tl: {
@@ -433,7 +450,6 @@ export async function generateReminder(req, res) {
       }
     };
 
-    const selectedLang = lang === 'en' ? 'en' : 'tl';
     const message = templates[selectedLang][tone] || templates[selectedLang].polite;
 
     res.json({

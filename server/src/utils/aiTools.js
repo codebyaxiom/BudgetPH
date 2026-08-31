@@ -734,10 +734,13 @@ export async function executeAiTool(name, args, userId = 1) {
           [userId]
         );
 
-        let target = allObs.find(o => {
-          const oName = o.name.toLowerCase();
-          return oName.includes(rawBill) || rawBill.includes(oName);
-        });
+        let target = allObs.find(o => o.name.toLowerCase() === rawBill);
+        if (!target) {
+          target = allObs.find(o => {
+            const oName = o.name.toLowerCase();
+            return oName.includes(rawBill) || rawBill.includes(oName);
+          });
+        }
 
         if (!target) {
           return {
@@ -768,10 +771,13 @@ export async function executeAiTool(name, args, userId = 1) {
           [userId]
         );
 
-        let target = allObs.find(o => {
-          const oName = o.name.toLowerCase();
-          return oName.includes(rawBill) || rawBill.includes(oName);
-        });
+        let target = allObs.find(o => o.name.toLowerCase() === rawBill);
+        if (!target) {
+          target = allObs.find(o => {
+            const oName = o.name.toLowerCase();
+            return oName.includes(rawBill) || rawBill.includes(oName);
+          });
+        }
 
         if (!target) {
           return {
@@ -824,10 +830,13 @@ export async function executeAiTool(name, args, userId = 1) {
           [userId]
         );
 
-        let target = allObs.find(o => {
-          const oName = o.name.toLowerCase();
-          return oName.includes(rawBill) || rawBill.includes(oName);
-        });
+        let target = allObs.find(o => o.name.toLowerCase() === rawBill);
+        if (!target) {
+          target = allObs.find(o => {
+            const oName = o.name.toLowerCase();
+            return oName.includes(rawBill) || rawBill.includes(oName);
+          });
+        }
 
         if (!target) {
           return {
@@ -917,16 +926,30 @@ export async function executeAiTool(name, args, userId = 1) {
           detectedCategory = 'loan';
         }
 
-        // Search in obligations
+        // Search in obligations with 3-Tier Matcher:
         const [allObs] = await pool.query(
           `SELECT * FROM obligations WHERE user_id = ? AND is_active = 1`,
           [userId]
         );
 
-        let target = allObs.find(o => {
-          const oName = o.name.toLowerCase();
-          return searchTerms.some(term => oName.includes(term) || term.includes(oName));
-        });
+        // Tier 1: Exact Name Match
+        let target = allObs.find(o => o.name.toLowerCase() === rawBill);
+
+        // Tier 2: Specific Substring Containment Match
+        if (!target) {
+          target = allObs.find(o => {
+            const oName = o.name.toLowerCase();
+            return oName.includes(rawBill) || rawBill.includes(oName);
+          });
+        }
+
+        // Tier 3: Category / Synonym Match Fallback
+        if (!target) {
+          target = allObs.find(o => {
+            const oName = o.name.toLowerCase();
+            return searchTerms.some(term => oName.includes(term) || term.includes(oName));
+          });
+        }
 
         // If no bill exists yet with this name, auto-create it seamlessly
         if (!target) {
@@ -948,15 +971,19 @@ export async function executeAiTool(name, args, userId = 1) {
         const billTotalAmount = parseFloat(target.amount);
         const monthlyAmt = parseFloat(target.monthly_amount || target.amount);
         const finalPaymentAmt = amountPaid > 0 ? amountPaid : monthlyAmt;
-        const monthsCovered = monthlyAmt > 0 ? Math.max(1, Math.round(finalPaymentAmt / monthlyAmt)) : 1;
+        const isInstallment = Boolean(Number(target.is_installment || 0)) || (target.end_month !== null && target.end_month !== undefined && target.end_month > 0);
+        const isPartial = !isInstallment && finalPaymentAmt < billTotalAmount;
+        const monthsCovered = (isInstallment && monthlyAmt > 0) ? Math.max(1, Math.round(finalPaymentAmt / monthlyAmt)) : 1;
 
-        let newBalance = target.remaining_balance !== null ? Math.max(0, parseFloat(target.remaining_balance) - finalPaymentAmt) : null;
+        let newBalance = target.remaining_balance !== null && target.remaining_balance !== undefined
+          ? Math.max(0, parseFloat(target.remaining_balance) - finalPaymentAmt)
+          : (isPartial ? Math.max(0, billTotalAmount - finalPaymentAmt) : (isInstallment ? Math.max(0, billTotalAmount - finalPaymentAmt) : null));
+
         let newEndMonth = target.end_month;
         let newEndYear = target.end_year;
         let newStatus = target.status || 'active';
         let newIsActive = target.is_active;
 
-        const isPartial = !target.is_installment && finalPaymentAmt < billTotalAmount;
         let newPartialPaid = (parseFloat(target.partial_paid_amount || 0)) + finalPaymentAmt;
         let isFullySettled = false;
 
@@ -965,7 +992,7 @@ export async function executeAiTool(name, args, userId = 1) {
         }
 
         // Advance payment shifting logic:
-        if (target.is_installment && target.end_month && target.end_year && monthsCovered > 1) {
+        if (isInstallment && target.end_month && target.end_year && monthsCovered > 1) {
           const extraMonths = monthsCovered - 1;
           newEndMonth -= extraMonths;
           while (newEndMonth < 1) {

@@ -1,4 +1,4 @@
-﻿import pool from '../config/db.js';
+import pool from '../config/db.js';
 
 export async function getSavings(req, res) {
   try {
@@ -14,8 +14,11 @@ export async function getSavings(req, res) {
     const totalPerPayday = goals.reduce((sum, g) => sum + parseFloat(g.per_payday_contribution || 0), 0);
 
     // Get monthly living expenses for emergency fund month calculation
+    const [incomes] = await pool.query('SELECT SUM(amount) as total FROM income_sources WHERE user_id = ?', [userId]);
+    const userIncome = parseFloat(incomes[0]?.total || 0);
     const [obSum] = await pool.query('SELECT SUM(amount) as total FROM obligations WHERE user_id = ? AND is_active = 1', [userId]);
-    const monthlyBills = parseFloat(obSum[0]?.total || 15000);
+    const obTotal = parseFloat(obSum[0]?.total || 0);
+    const monthlyBills = obTotal > 0 ? obTotal : (userIncome > 0 ? userIncome * 0.5 : 15000);
     
     const emergencyFundGoal = goals.find(g => g.type === 'emergency_fund');
     const emergencyFundAmount = emergencyFundGoal ? parseFloat(emergencyFundGoal.current_amount || 0) : 0;
