@@ -96,8 +96,8 @@ export const resetUserData = () => request('/settings/reset-user-data', { method
 // AI Chat & Model Training Dataset
 export const fetchAIHistory = (channel = 'general') => request(`/ai/history?channel=${channel}`);
 export const fetchProactiveAlerts = (lang = 'en') => request(`/ai/alerts?lang=${lang}`);
-export const sendAIMessage = (message, lang = 'en', mode = 'auto', channel = 'general', image_data = null, image_type = null) => 
-  request('/ai/message', { method: 'POST', body: { message, lang, mode, channel, image_data, image_type } });
+export const sendAIMessage = (message, lang = 'en', mode = 'auto', channel = 'general', image_data = null, image_type = null, signal = null) => 
+  request('/ai/message', { method: 'POST', body: { message, lang, mode, channel, image_data, image_type }, signal });
 export const clearAIHistory = (channel = 'general') => 
   request(`/ai/history?channel=${channel}`, { method: 'DELETE' });
 export const submitAIFeedback = (payload) => 

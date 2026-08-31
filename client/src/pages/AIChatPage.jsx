@@ -2,7 +2,8 @@ import React, { useEffect, useState, useRef } from 'react';
 import { 
   Bot, Send, Trash2, User, Sparkles, Cpu, Zap, 
   ArrowRight, CheckCircle2, Wallet, CalendarDays, Receipt, ShieldCheck, ChevronRight,
-  Copy, Check, ThumbsUp, ThumbsDown, MessageSquare, Camera, Paperclip, X, Image as ImageIcon
+  Copy, Check, ThumbsUp, ThumbsDown, MessageSquare, Camera, Paperclip, X, Image as ImageIcon,
+  Square, Pencil, RotateCcw
 } from 'lucide-react';
 import * as api from '../services/api';
 import { useBudgetStore } from '../stores/useBudgetStore';
@@ -38,6 +39,7 @@ export function AIChatPage({ setActiveTab }) {
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+  const abortControllerRef = useRef(null);
 
   // Auto-expand textarea height as user types
   const resizeTextarea = () => {
@@ -287,6 +289,109 @@ export function AIChatPage({ setActiveTab }) {
     setActiveChannel(channelId);
   };
 
+  const handleStopGeneration = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsThinking(false);
+    setMessages(prev => [
+      ...prev,
+      {
+        role: 'assistant',
+        message: isTL ? '🛑 *Nahinto ang pagsagot ng AI (Generation stopped).*' : '🛑 *Generation stopped by user.*',
+        engine: 'local',
+        model: 'Stopped'
+      }
+    ]);
+  };
+
+  const handleEditPrompt = (userMsgText, userImageData) => {
+    setInput(userMsgText || '');
+    if (userImageData) {
+      setAttachedImage({
+        previewUrl: userImageData,
+        base64: userImageData,
+        name: 'edited-image.png',
+        size: 'Attached'
+      });
+    }
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+      setTimeout(() => {
+        textareaRef.current.style.height = 'auto';
+        textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 192)}px`;
+      }, 50);
+    }
+  };
+
+  const handleRegenerateResponse = async (assistantIdx) => {
+    if (isThinking) return;
+
+    // Find the closest previous user message
+    let targetUserMsg = '';
+    let targetImageData = null;
+    for (let i = assistantIdx - 1; i >= 0; i--) {
+      if (messages[i]?.role === 'user') {
+        targetUserMsg = messages[i].message;
+        targetImageData = messages[i].image_data;
+        break;
+      }
+    }
+
+    if (!targetUserMsg && !targetImageData) return;
+
+    // Remove the current assistant message
+    setMessages(prev => prev.filter((_, idx) => idx !== assistantIdx));
+
+    setIsThinking(true);
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const res = await api.sendAIMessage(
+        targetUserMsg,
+        language,
+        aiMode,
+        activeChannel,
+        targetImageData || null,
+        null,
+        abortControllerRef.current.signal
+      );
+
+      if (res.success) {
+        setMessages(prev => [
+          ...prev,
+          {
+            role: 'assistant',
+            message: cleanMessageText(res.message) || (isTL ? 'Nagawa ko na ang iyong request! ✅' : 'Action completed successfully! ✅'),
+            engine: res.engine,
+            model: res.model,
+            action_receipt: res.action_receipt
+          }
+        ]);
+
+        if (res.action_receipt) {
+          await loadDashboard();
+        }
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      setMessages(prev => [
+        ...prev,
+        {
+          role: 'assistant',
+          message: isTL
+            ? '⚠️ Pasensya na, nagkaroon ng error sa muling pag-generate.'
+            : '⚠️ Sorry, there was an error regenerating response.',
+          engine: 'error'
+        }
+      ]);
+    } finally {
+      setIsThinking(false);
+      abortControllerRef.current = null;
+    }
+  };
+
   const handleSend = async (textToSend) => {
     const text = textToSend !== undefined ? textToSend : input;
     const currentImage = attachedImage;
@@ -313,6 +418,7 @@ export function AIChatPage({ setActiveTab }) {
       }
     ]);
     setIsThinking(true);
+    abortControllerRef.current = new AbortController();
 
     try {
       const res = await api.sendAIMessage(
@@ -321,7 +427,8 @@ export function AIChatPage({ setActiveTab }) {
         aiMode,
         activeChannel,
         currentImage?.base64 || null,
-        currentImage?.file?.type || null
+        currentImage?.file?.type || null,
+        abortControllerRef.current.signal
       );
 
       if (res.success) {
@@ -341,6 +448,7 @@ export function AIChatPage({ setActiveTab }) {
         }
       }
     } catch (err) {
+      if (err.name === 'AbortError') return;
       setMessages(prev => [
         ...prev,
         {
@@ -353,6 +461,7 @@ export function AIChatPage({ setActiveTab }) {
       ]);
     } finally {
       setIsThinking(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -605,7 +714,7 @@ export function AIChatPage({ setActiveTab }) {
                       <button
                         onClick={() => handleCopy(content, idx)}
                         title="Copy text"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer transition"
                       >
                         {copiedIdx === idx ? (
                           <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -614,34 +723,50 @@ export function AIChatPage({ setActiveTab }) {
                         )}
                       </button>
 
-                        {!isUser && (
-                          <>
-                            <button
-                              onClick={() => handleFeedback(idx, m, 'positive')}
-                              title="Good response (Help train model)"
-                              className={`p-1.5 rounded-lg transition cursor-pointer ${
-                                userFeedback === 'positive'
-                                  ? 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/60'
-                                  : 'text-slate-400 hover:text-emerald-600 hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                              }`}
-                            >
-                              <ThumbsUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleFeedback(idx, m, 'negative')}
-                              title="Needs improvement"
-                              className={`p-1.5 rounded-lg transition cursor-pointer ${
-                                userFeedback === 'negative'
-                                  ? 'text-rose-500 bg-rose-50 dark:bg-rose-950/60'
-                                  : 'text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                              }`}
-                            >
-                              <ThumbsDown className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
+                      {isUser ? (
+                        <button
+                          onClick={() => handleEditPrompt(content, m.image_data)}
+                          title={isTL ? "I-edit ang mensahe" : "Edit prompt"}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => handleRegenerateResponse(idx)}
+                            disabled={isThinking}
+                            title={isTL ? "Ulitin / I-regenerate ang sagot" : "Regenerate response"}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer transition disabled:opacity-40"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleFeedback(idx, m, 'positive')}
+                            title="Good response (Help train model)"
+                            className={`p-1.5 rounded-lg transition cursor-pointer ${
+                              userFeedback === 'positive'
+                                ? 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/60'
+                                : 'text-slate-400 hover:text-emerald-600 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <ThumbsUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleFeedback(idx, m, 'negative')}
+                            title="Needs improvement"
+                            className={`p-1.5 rounded-lg transition cursor-pointer ${
+                              userFeedback === 'negative'
+                                ? 'text-rose-500 bg-rose-50 dark:bg-rose-950/60'
+                                : 'text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <ThumbsDown className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
+                  </div>
                   )}
 
                   {/* Feedback Confirmation Pill */}
@@ -1161,23 +1286,35 @@ export function AIChatPage({ setActiveTab }) {
                 />
               </div>
 
-              {/* Right: Keyboard Hint & Send Button */}
+              {/* Right: Keyboard Hint & Send / Stop Button */}
               <div className="flex items-center gap-2">
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium hidden md:inline-block">
                   {isTL ? 'Shift + Enter para sa bagong linya' : 'Shift + Enter for newline · Enter to send'}
                 </span>
 
-                <button
-                  type="submit"
-                  disabled={(!input.trim() && !attachedImage) || isThinking}
-                  className={`p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer shadow-sm ${
-                    (input.trim() || attachedImage) && !isThinking
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white hover:scale-105 active:scale-95 shadow-emerald-600/30'
-                      : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed opacity-50'
-                  }`}
-                >
-                  <Send className="w-4 h-4" />
-                </button>
+                {isThinking ? (
+                  <button
+                    type="button"
+                    onClick={handleStopGeneration}
+                    className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-rose-600/30 animate-pulse cursor-pointer hover:scale-105 active:scale-95 transition"
+                    title={isTL ? "Ihinto ang pagsagot (Stop)" : "Stop generating"}
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                    <span>{isTL ? "Ihinto" : "Stop"}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={!input.trim() && !attachedImage}
+                    className={`p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer shadow-sm ${
+                      input.trim() || attachedImage
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white hover:scale-105 active:scale-95 shadow-emerald-600/30'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed opacity-50'
+                    }`}
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           </form>
