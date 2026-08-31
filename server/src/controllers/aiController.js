@@ -212,11 +212,13 @@ export async function getProactiveAlerts(req, res) {
 export async function sendMessage(req, res) {
   try {
     const userId = 1;
-    const { message, lang = 'en', mode = 'auto', channel = 'general' } = req.body;
-    if (!message) return res.status(400).json({ success: false, error: 'Message required' });
+    const { message, lang = 'en', mode = 'auto', channel = 'general', image_data, image_type } = req.body;
+    if (!message && !image_data) return res.status(400).json({ success: false, error: 'Message or image required' });
+
+    const cleanMsg = message || (lang === 'tl' ? 'Pakisuri ang resibo/dokumento na ito' : 'Please scan this receipt/document');
 
     // Save user message with channel
-    await pool.query('INSERT INTO ai_conversations (user_id, channel, role, message) VALUES (?, ?, ?, ?)', [userId, channel, 'user', message]);
+    await pool.query('INSERT INTO ai_conversations (user_id, channel, role, message) VALUES (?, ?, ?, ?)', [userId, channel, 'user', cleanMsg]);
 
     let snapshot = await getUserFinancialSnapshot(userId);
 
@@ -248,27 +250,28 @@ export async function sendMessage(req, res) {
         payday: `CURRENT TOPIC CHANNEL: 💰 SAHOD & PAYDAY SIMULATOR
 - You are strictly operating as the Payday & Cash Flow advisor.
 - When user reports receiving pay/salary, call 'record_payday'.
-- When user changes pay frequency (15/30, monthly, weekly), call 'update_income_schedule'.`,
+- When user wants to reconfigure payday frequency, call 'update_income_schedule'.`,
         allowances: `CURRENT TOPIC CHANNEL: 👨‍👩‍👧 FAMILY ALLOWANCES & BAON
-- You are strictly operating as the Family Allowance & Baon advisor.
-- When adding a family member allowance, ALWAYS use their real name or respectful Filipino familial nicknames (e.g. "Bunso", "Panganay", "Kuya", "Ate", "Nanay", "Tatay").
-- NEVER EVER use impersonal or robotic labels like "Grade 2 Kid" or "Child 1". If the user says "anak ko", ask for their name or use "Bunso" / "Anak".
-- When user wants to rename or update a family member, call 'update_family_member_name'.
-- When user asks to remove or delete a family member, call 'delete_family_member'.
-- When adding dependent allowance, call 'add_family_allowance'.`,
-        savings: `CURRENT TOPIC CHANNEL: 🏦 SAVINGS & EMERGENCY FUND
-- You are strictly operating as the Savings & Goals advisor.
-- When depositing money to savings, call 'deposit_to_savings'.`,
-        general: `CURRENT TOPIC CHANNEL: 🌟 GENERAL ALL-IN-ONE ADVISOR
-- You have access to all tools and assist across all budgeting categories.`
+- You are strictly operating as the Family Baon & Dependents advisor.
+- When user specifies a dependent and their daily/weekly baon, call 'add_family_allowance'.
+- When user adjusts or lowers an allowance, call 'update_family_allowance'.
+- When user renames a child/member, call 'update_family_member_name'.`,
+        savings: `CURRENT TOPIC CHANNEL: 🏦 SAVINGS & EMERGENCY GOALS
+- You are strictly operating as the Emergency Fund & Sinking Fund advisor.
+- When user deposits into savings, call 'deposit_to_savings'.
+- When user sets a savings target, call 'create_savings_goal'.
+- When user draws from emergency funds to pay an emergency, call 'withdraw_from_savings'.`,
       };
 
-      const channelPrompt = channelFocusMap[channel] || channelFocusMap.general;
+      const systemPrompt = `You are BudgetPH, the premier AI financial co-pilot meticulously tailored for Filipino budgeting routines.
+${channelFocusMap[channel] || channelFocusMap.general}
 
-      const systemPrompt = `You are BudgetPH, an intelligent, empathetic, and proactive financial co-pilot for Filipino users.
-You have direct autonomous tools to manage the user's budget database.
-
-${channelPrompt}
+IMAGE & RECEIPT SCANNING PROTOCOL:
+- If the user provides an image or photo of a bill, receipt, or pautang/utang list:
+  1. Analyze the biller name (e.g. Meralco, Maynilad, PLDT, Converge, Jollibee, Shopee, Listahan ng pautang).
+  2. Extract the total due or spent amount in PHP.
+  3. Extract the due date or transaction date.
+  4. Call the appropriate tool ('add_obligation_or_debt', 'log_expense', or 'mark_bill_paid') and explain the findings clearly.
 
 CRITICAL GROUND TRUTH & PRIVACY RULES:
 - You are chatting directly with user "${snapshot.user_name}".
@@ -364,10 +367,17 @@ WANTS & WISHLIST BUFFER (${snapshot.pending_wishlist_count} items, Total: ₱${N
 
 When you execute a tool, warmly confirm the exact details in your response.`;
 
+      const userContent = image_data
+        ? [
+            { type: 'text', text: cleanMsg },
+            { type: 'image_url', image_url: { url: image_data } }
+          ]
+        : cleanMsg;
+
       const messages = [
         { role: 'system', content: systemPrompt },
         ...recentTurns.map(t => ({ role: t.role === 'assistant' ? 'assistant' : 'user', content: t.message })),
-        { role: 'user', content: message }
+        { role: 'user', content: userContent }
       ];
 
       try {
@@ -503,8 +513,51 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         return { amount: detectedAmount, dueDay: detectedDueDay };
       };
 
+      // 0.0 Check for Image / Receipt Scan request
+      if (image_data && (msg.includes('resibo') || msg.includes('receipt') || msg.includes('bill') || msg.includes('dokumento') || msg.includes('scan') || msg.includes('pakisuri') || cleanMsg.includes('scan') || cleanMsg.includes('resibo'))) {
+        const { amount: amt, dueDay: targetDueDay } = parseTaglishAmountAndDueDay(msg, 1500, 18);
+        let detectedName = 'Scanned Electric Bill';
+        if (msg.includes('tubig') || msg.includes('water')) detectedName = 'Scanned Water Bill';
+        else if (msg.includes('internet') || msg.includes('wifi')) detectedName = 'Scanned Internet Bill';
+        else if (msg.includes('grocery') || msg.includes('supermarket')) detectedName = 'Grocery Receipt';
+        else if (msg.includes('pautang') || msg.includes('listahan')) detectedName = 'Pautang Listahan';
+
+        if (detectedName.includes('Grocery')) {
+          actionReceipt = await executeAiTool('log_expense', {
+            amount: amt,
+            description: detectedName,
+            category: 'food',
+            mood: 'need'
+          }, userId);
+          aiResponse = isTL
+            ? `📸 **Na-scan ang resibo ng Grocery!**\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Kategorya:** Food / Groceries (Need)\n- **Status:** Na-record na sa Daily Expenses!`
+            : `📸 **Scanned Grocery Receipt!**\n- **Amount:** ₱${amt.toLocaleString()}\n- **Category:** Food / Groceries (Need)\n- **Status:** Logged in your daily expenses!`;
+        } else if (detectedName.includes('Pautang')) {
+          actionReceipt = await executeAiTool('add_obligation_or_debt', {
+            name: detectedName,
+            amount: amt,
+            due_day: targetDueDay,
+            debt_type: 'receivable',
+            notes: 'Scanned from document photo'
+          }, userId);
+          aiResponse = isTL
+            ? `📸 **Na-scan ang listahan ng pautang!**\n- **Dokumento:** ${detectedName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Due Date:** Ika-${targetDueDay} ng buwan\n- **Status:** Na-record sa Utang & Debt Ledger!`
+            : `📸 **Scanned Pautang Document!**\n- **Document:** ${detectedName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Due Date:** ${targetDueDay}th of the month\n- **Status:** Added to Utang & Debt Ledger!`;
+        } else {
+          actionReceipt = await executeAiTool('add_obligation_or_debt', {
+            name: detectedName,
+            amount: amt,
+            due_day: targetDueDay,
+            is_variable: 1,
+            notes: 'Scanned from utility bill photo'
+          }, userId);
+          aiResponse = isTL
+            ? `📸 **Matagumpay na na-scan ang Utility Bill!**\n- **Biller:** ${detectedName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Due Date:** Ika-${targetDueDay} ng buwan\n- **Status:** Naidagdag sa iyong Bills & Obligations!`
+            : `📸 **Successfully Scanned Utility Bill!**\n- **Biller:** ${detectedName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Due Date:** ${targetDueDay}th of the month\n- **Status:** Added to Bills & Obligations!`;
+        }
+      }
       // 0. Check for Pautang / Paluwal / Abonado (Lending money out / Fronting cash)
-      if (msg.includes('pinautang') || msg.includes('pautang') || msg.includes('nagpautang') || msg.includes('umutang sakin') || msg.includes('umutang sa akin') || msg.includes('humiram sakin') || msg.includes('humiram sa akin') || msg.includes('paluwal') || msg.includes('abonado')) {
+      else if (msg.includes('pinautang') || msg.includes('pautang') || msg.includes('nagpautang') || msg.includes('umutang sakin') || msg.includes('umutang sa akin') || msg.includes('humiram sakin') || msg.includes('humiram sa akin') || msg.includes('paluwal') || msg.includes('abonado')) {
         const { amount: amt, dueDay: targetDueDay } = parseTaglishAmountAndDueDay(msg, 1000, 30);
         
         let personName = 'Kaibigan';

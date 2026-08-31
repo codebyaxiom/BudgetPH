@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { 
   Bot, Send, Trash2, User, Sparkles, Cpu, Zap, 
   ArrowRight, CheckCircle2, Wallet, CalendarDays, Receipt, ShieldCheck, ChevronRight,
-  Copy, Check, ThumbsUp, ThumbsDown, MessageSquare
+  Copy, Check, ThumbsUp, ThumbsDown, MessageSquare, Camera, Paperclip, X, Image as ImageIcon
 } from 'lucide-react';
 import * as api from '../services/api';
 import { useBudgetStore } from '../stores/useBudgetStore';
@@ -27,12 +27,59 @@ export function AIChatPage({ setActiveTab }) {
   const [activeChannel, setActiveChannel] = useState('general');
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [attachedImage, setAttachedImage] = useState(null); // { file, previewUrl, base64, name, size }
   const [isThinking, setIsThinking] = useState(false);
   const [aiMode, setAiMode] = useState(localStorage.getItem('budgetph_ai_mode') || 'auto');
   const [copiedIdx, setCopiedIdx] = useState(null);
   const [feedbackState, setFeedbackState] = useState({}); // { [msgIdx]: 'positive' | 'negative' }
   const [forceShowSetupCard, setForceShowSetupCard] = useState(false);
+  
   const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
+
+  // Auto-expand textarea height as user types
+  const resizeTextarea = () => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+    }
+  };
+
+  useEffect(() => {
+    resizeTextarea();
+  }, [input]);
+
+  const handleImageSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setAttachedImage({
+        file,
+        previewUrl: event.target.result,
+        base64: event.target.result,
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + ' KB'
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setAttachedImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
 
   const user = dashboardData?.user;
   const isProfileIncomplete = !user || Number(user?.profile_completed || 0) === 0 || !dashboardData?.active_cycle;
@@ -197,15 +244,42 @@ export function AIChatPage({ setActiveTab }) {
   };
 
   const handleSend = async (textToSend) => {
-    const text = textToSend || input;
-    if (!text.trim()) return;
+    const text = textToSend !== undefined ? textToSend : input;
+    const currentImage = attachedImage;
+
+    if (!text.trim() && !currentImage) return;
+
+    const userMsg = text.trim() || (isTL ? 'Pakisuri ang resibo/dokumento na ito 📸' : 'Please scan this receipt/document 📸');
 
     setInput('');
-    setMessages(prev => [...prev, { role: 'user', message: text }]);
+    setAttachedImage(null);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+
+    setMessages(prev => [
+      ...prev,
+      {
+        role: 'user',
+        message: userMsg,
+        image_data: currentImage?.previewUrl || null,
+        image_name: currentImage?.name || null
+      }
+    ]);
     setIsThinking(true);
 
     try {
-      const res = await api.sendAIMessage(text, language, aiMode, activeChannel);
+      const res = await api.sendAIMessage(
+        userMsg,
+        language,
+        aiMode,
+        activeChannel,
+        currentImage?.base64 || null,
+        currentImage?.file?.type || null
+      );
+
       if (res.success) {
         setMessages(prev => [
           ...prev,
@@ -451,6 +525,23 @@ export function AIChatPage({ setActiveTab }) {
                         <Cpu className="w-2.5 h-2.5 text-slate-500" />
                         <span>Local Math Engine (Offline)</span>
                       </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Attached image preview if user sent a photo */}
+                {isUser && m.image_data && (
+                  <div className="mb-1 rounded-2xl overflow-hidden border border-emerald-500/40 shadow-sm max-w-xs animate-in fade-in duration-150">
+                    <img
+                      src={m.image_data}
+                      alt={m.image_name || "Uploaded receipt or document"}
+                      className="w-full max-h-56 object-cover rounded-2xl cursor-pointer hover:opacity-95 transition"
+                      onClick={() => window.open(m.image_data, '_blank')}
+                    />
+                    {m.image_name && (
+                      <p className="text-[10px] text-slate-400 dark:text-slate-500 px-2 py-0.5 truncate bg-slate-900/60 text-right">
+                        📄 {m.image_name}
+                      </p>
                     )}
                   </div>
                 )}
@@ -919,39 +1010,132 @@ export function AIChatPage({ setActiveTab }) {
         ))}
       </div>
 
-      {/* 5. Fixed Bottom-Docked Prompt Input Bar */}
-      <div className="p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800/80 flex-shrink-0">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSend();
-          }}
-          className="max-w-3xl mx-auto flex items-center gap-2"
-        >
-          <div className="flex-1 relative">
-            <input
-              type="text"
+      {/* 5. Modern Floating Auto-Expanding Chat Box (ChatGPT / Gemini / Antigravity Style) */}
+      <div className="p-3 sm:p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800/80 flex-shrink-0">
+        <div className="max-w-3xl mx-auto">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSend();
+            }}
+            className="relative rounded-2xl sm:rounded-3xl border border-slate-300/80 dark:border-slate-700/80 bg-white dark:bg-slate-800/90 shadow-sm focus-within:ring-2 focus-within:ring-emerald-500/50 focus-within:border-emerald-500/80 transition-all p-2 sm:p-2.5"
+          >
+            {/* Attached Image Preview Pill */}
+            {attachedImage && (
+              <div className="mb-2 p-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-800/70 flex items-center justify-between gap-2 max-w-sm animate-in fade-in duration-150">
+                <div className="flex items-center gap-2 min-w-0">
+                  <img
+                    src={attachedImage.previewUrl}
+                    alt="Preview"
+                    className="w-10 h-10 object-cover rounded-lg border border-emerald-400/40 flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200 truncate">
+                      {attachedImage.name}
+                    </p>
+                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
+                      {attachedImage.size} · {isTL ? 'Handa nang i-scan ng AI' : 'Ready for AI scanning'}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  className="p-1 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                  title={isTL ? 'Alisin ang larawan' : 'Remove image'}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Auto-Expanding Textarea */}
+            <textarea
+              ref={textareaRef}
+              rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
               placeholder={
                 activeChannel === 'wants'
                   ? (isTL ? 'I-chat ang gustong bilhin (hal: Sapatos ₱2,500 pero ipon muna)...' : 'Type a want or wishlist item (e.g. Shoes ₱2,500)...')
                   : activeChannel === 'obligations'
-                    ? (isTL ? 'I-chat ang bagong bill o bayarin (hal: Nabayaran ko na Meralco ₱2,400)...' : 'Type a bill or payment (e.g. Paid Meralco ₱2,400)...')
+                    ? (isTL ? 'I-chat ang bill/utang o mag-upload ng resibo/listahan...' : 'Type a bill/loan or upload a receipt/list...')
                     : (isTL ? 'Mag-chat sa AI Copilot (hal: Pumasok na sahod ko ₱20k, Lunch ₱250)...' : 'Message your AI Co-Pilot (e.g. Received pay ₱20k, Lunch ₱250)...')
               }
-              className="w-full pl-4 pr-10 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 shadow-inner text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-medium"
+              className="w-full px-2 py-1.5 bg-transparent border-0 text-sm focus:outline-none resize-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-medium max-h-48 leading-relaxed scrollbar-thin"
+              style={{ minHeight: '40px' }}
             />
-          </div>
 
-          <button
-            type="submit"
-            disabled={!input.trim() || isThinking}
-            className="p-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:hover:bg-emerald-600 text-white rounded-2xl shadow-md transition flex items-center justify-center cursor-pointer flex-shrink-0"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
+            {/* Bottom Action Toolbar inside the container */}
+            <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-700/60 mt-1">
+              {/* Left: Attachment & Camera Buttons */}
+              <div className="flex items-center gap-1">
+                {/* Upload File / Receipt */}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2 rounded-xl text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+                  title={isTL ? 'Mag-upload ng resibo o dokumento' : 'Attach bill receipt or document photo'}
+                >
+                  <Paperclip className="w-4 h-4" />
+                  <span className="hidden sm:inline-block text-[11px] font-medium">
+                    {isTL ? 'Mag-attach' : 'Attach Photo'}
+                  </span>
+                </button>
+
+                {/* Mobile Camera Snapshot Button */}
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="p-2 rounded-xl text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+                  title={isTL ? 'Kumuha ng litrato ng resibo gamit ang camera' : 'Take photo of receipt with camera'}
+                >
+                  <Camera className="w-4 h-4" />
+                  <span className="hidden sm:inline-block text-[11px] font-medium">
+                    {isTL ? 'Camera Scan' : 'Scan Receipt'}
+                  </span>
+                </button>
+
+                {/* Hidden file inputs */}
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  className="hidden"
+                />
+                <input
+                  type="file"
+                  ref={cameraInputRef}
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleImageSelect}
+                  className="hidden"
+                />
+              </div>
+
+              {/* Right: Keyboard Hint & Send Button */}
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium hidden md:inline-block">
+                  {isTL ? 'Shift + Enter para sa bagong linya' : 'Shift + Enter for newline · Enter to send'}
+                </span>
+
+                <button
+                  type="submit"
+                  disabled={(!input.trim() && !attachedImage) || isThinking}
+                  className={`p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer shadow-sm ${
+                    (input.trim() || attachedImage) && !isThinking
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white hover:scale-105 active:scale-95 shadow-emerald-600/30'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed opacity-50'
+                  }`}
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       </div>
 
     </div>
