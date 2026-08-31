@@ -415,6 +415,116 @@ export const aiToolDefinitions = [
         required: ['item_name']
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_family_allowance',
+      description: 'Updates, increases, decreases, or adjusts an existing family member or child\'s allowance amount or frequency (e.g. "Bawasan ang baon ni Bunso ng ₱50", "Gawing ₱200 ang baon ni Lucas", "Gawing weekly ang allowance ni Kuya").',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            description: 'Name or nickname of the family member'
+          },
+          amount: {
+            type: 'number',
+            description: 'New allowance amount in PHP'
+          },
+          period: {
+            type: 'string',
+            enum: ['daily', 'weekly', 'monthly'],
+            description: 'Updated frequency period'
+          },
+          notes: {
+            type: 'string',
+            description: 'Optional notes'
+          }
+        },
+        required: ['name']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_wishlist_item',
+      description: 'Removes or deletes an item from the Wants & Wishlist buffer when the user no longer wants or needs it (e.g. "Alisin ang smartwatch sa wishlist", "Delete shoes from wishlist").',
+      parameters: {
+        type: 'object',
+        properties: {
+          item_name: {
+            type: 'string',
+            description: 'Name or keyword of the wishlist item to remove'
+          }
+        },
+        required: ['item_name']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_savings_goal',
+      description: 'Creates a new dedicated savings goal or sinking fund (e.g. "Mag-ipon para sa Tuition ₱40,000 sa December", "Create emergency fund goal", "Car repair sinking fund ₱15k").',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            description: 'Name of the savings goal (e.g. "Tuition Fund", "Emergency Fund", "Travel Ipon")'
+          },
+          target_amount: {
+            type: 'number',
+            description: 'Target goal amount in PHP'
+          },
+          current_amount: {
+            type: 'number',
+            description: 'Initial starting amount in PHP (default 0)'
+          },
+          type: {
+            type: 'string',
+            enum: ['emergency_fund', 'sinking_fund', 'regular'],
+            description: 'Goal type'
+          },
+          per_payday_contribution: {
+            type: 'number',
+            description: 'Target contribution amount per sahod'
+          },
+          target_date: {
+            type: 'string',
+            description: 'Target completion date in YYYY-MM-DD format'
+          }
+        },
+        required: ['name', 'target_amount']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'withdraw_from_savings',
+      description: 'Records a withdrawal from an emergency fund or savings goal to cover an unexpected emergency expense (e.g. "Kumuha ako ng ₱2,000 sa emergency fund pampagamot").',
+      parameters: {
+        type: 'object',
+        properties: {
+          goal_name: {
+            type: 'string',
+            description: 'Name of the savings goal to withdraw from (e.g. "Emergency Fund")'
+          },
+          amount: {
+            type: 'number',
+            description: 'Amount to withdraw in PHP'
+          },
+          reason: {
+            type: 'string',
+            description: 'Reason for the emergency withdrawal'
+          }
+        },
+        required: ['amount']
+      }
+    }
   }
 ];
 
@@ -1372,6 +1482,153 @@ export async function executeAiTool(name, args, userId = 1) {
             name: target.name,
             amount: parseFloat(target.estimated_amount),
             remaining_today: updatedMetrics.remaining_today
+          }
+        };
+      }
+
+      case 'update_family_allowance': {
+        const rawName = (args.name || '').toLowerCase().trim();
+        const [members] = await pool.query('SELECT * FROM family_members WHERE user_id = ?', [userId]);
+
+        let targetMember = members.find(m => m.name.toLowerCase().includes(rawName) || rawName.includes(m.name.toLowerCase()));
+        if (!targetMember && members.length === 1) {
+          targetMember = members[0];
+        }
+
+        if (!targetMember) {
+          return {
+            success: false,
+            action_type: 'update_family_allowance',
+            summary: `Hindi mahanap ang family member na "${args.name}".`
+          };
+        }
+
+        const [allowances] = await pool.query('SELECT * FROM allowances WHERE family_member_id = ? AND user_id = ?', [targetMember.id, userId]);
+        const newAmount = args.amount !== undefined ? parseFloat(args.amount) : (allowances[0] ? parseFloat(allowances[0].amount) : 100);
+        const newPeriod = args.period || (allowances[0] ? allowances[0].period : 'daily');
+        const newNotes = args.notes !== undefined ? args.notes : (allowances[0] ? allowances[0].notes : '');
+
+        if (allowances.length > 0) {
+          await pool.query(
+            'UPDATE allowances SET amount = ?, period = ?, notes = ? WHERE id = ? AND user_id = ?',
+            [newAmount, newPeriod, newNotes, allowances[0].id, userId]
+          );
+        } else {
+          await pool.query(
+            'INSERT INTO allowances (user_id, family_member_id, amount, period, notes) VALUES (?, ?, ?, ?, ?)',
+            [userId, targetMember.id, newAmount, newPeriod, newNotes]
+          );
+        }
+
+        return {
+          success: true,
+          action_type: 'update_family_allowance',
+          summary: `Na-update na ang allowance ni "${targetMember.name}" sa ₱${newAmount.toLocaleString()} (${newPeriod})!`,
+          data: {
+            member_id: targetMember.id,
+            name: targetMember.name,
+            amount: newAmount,
+            period: newPeriod
+          }
+        };
+      }
+
+      case 'delete_wishlist_item': {
+        const queryName = (args.item_name || '').toLowerCase().trim();
+        const [items] = await pool.query(
+          `SELECT * FROM wishlist_items WHERE user_id = ? AND LOWER(name) LIKE ? LIMIT 1`,
+          [userId, `%${queryName}%`]
+        );
+
+        if (items.length === 0) {
+          return {
+            success: false,
+            action_type: 'delete_wishlist_item',
+            summary: `Hindi mahanap ang wishlist item na "${args.item_name}".`
+          };
+        }
+
+        const target = items[0];
+        await pool.query('DELETE FROM wishlist_items WHERE id = ? AND user_id = ?', [target.id, userId]);
+
+        return {
+          success: true,
+          action_type: 'delete_wishlist_item',
+          summary: `Tinanggal na ang "${target.name}" sa iyong Wants & Wishlist buffer.`,
+          data: {
+            deleted_id: target.id,
+            name: target.name
+          }
+        };
+      }
+
+      case 'create_savings_goal': {
+        const { name, target_amount, current_amount = 0, type = 'regular', per_payday_contribution = 0, target_date = null } = args;
+        const numTarget = parseFloat(target_amount);
+        const numCurrent = parseFloat(current_amount || 0);
+        const numPerPayday = parseFloat(per_payday_contribution || 0);
+
+        const [result] = await pool.query(
+          'INSERT INTO savings_goals (user_id, name, type, target_amount, current_amount, per_payday_contribution, target_date, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
+          [userId, name, type, numTarget, numCurrent, numPerPayday, target_date || null]
+        );
+
+        return {
+          success: true,
+          action_type: 'create_savings_goal',
+          summary: `Created savings goal "${name}" with target ₱${numTarget.toLocaleString()}!`,
+          data: {
+            goal_id: result.insertId,
+            name,
+            type,
+            target_amount: numTarget,
+            current_amount: numCurrent
+          }
+        };
+      }
+
+      case 'withdraw_from_savings': {
+        const withdrawAmt = parseFloat(args.amount);
+        const goalQuery = args.goal_name ? args.goal_name.toLowerCase() : 'emergency';
+        const reason = args.reason || 'Emergency expense';
+
+        const [goals] = await pool.query(
+          `SELECT * FROM savings_goals WHERE user_id = ? AND is_active = 1 AND (LOWER(name) LIKE ? OR type LIKE ?) LIMIT 1`,
+          [userId, `%${goalQuery}%`, `%${goalQuery}%`]
+        );
+
+        let targetGoal = goals[0];
+        if (!targetGoal) {
+          const [allGoals] = await pool.query('SELECT * FROM savings_goals WHERE user_id = ? AND is_active = 1 LIMIT 1', [userId]);
+          targetGoal = allGoals[0];
+        }
+
+        if (!targetGoal) {
+          return {
+            success: false,
+            action_type: 'withdraw_from_savings',
+            summary: 'Walang active na savings goal o emergency fund na mahahanap.'
+          };
+        }
+
+        const currentAmt = parseFloat(targetGoal.current_amount || 0);
+        const newBalance = Math.max(0, currentAmt - withdrawAmt);
+
+        await pool.query(
+          'UPDATE savings_goals SET current_amount = ? WHERE id = ? AND user_id = ?',
+          [newBalance, targetGoal.id, userId]
+        );
+
+        return {
+          success: true,
+          action_type: 'withdraw_from_savings',
+          summary: `Withdrew ₱${withdrawAmt.toLocaleString()} from "${targetGoal.name}" for "${reason}". Remaining saved balance: ₱${newBalance.toLocaleString()}.`,
+          data: {
+            goal_id: targetGoal.id,
+            goal_name: targetGoal.name,
+            withdrawn_amount: withdrawAmt,
+            remaining_savings: newBalance,
+            reason
           }
         };
       }
