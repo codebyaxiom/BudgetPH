@@ -1,5 +1,5 @@
 import pool from '../config/db.js';
-import { getObligationStatus, getActivePaydayCycle } from '../utils/calculator.js';
+import { getObligationStatus, getActivePaydayCycle, getClampedDueDay } from '../utils/calculator.js';
 
 export async function getObligations(req, res) {
   try {
@@ -105,8 +105,9 @@ export async function saveObligation(req, res) {
       finalDueMonth = currentMonth === 12 ? 1 : currentMonth + 1;
       finalDueYear = currentMonth === 12 ? currentYear + 1 : currentYear;
     }
+    const clampedDay = (finalDueMonth && finalDueYear) ? getClampedDueDay(finalDueYear, finalDueMonth, due_day) : parseInt(due_day, 10);
     let finalDueDate = (finalDueMonth && finalDueYear) 
-      ? `${finalDueYear}-${String(finalDueMonth).padStart(2, '0')}-${String(due_day).padStart(2, '0')}` 
+      ? `${finalDueYear}-${String(finalDueMonth).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}` 
       : null;
 
     if (id) {

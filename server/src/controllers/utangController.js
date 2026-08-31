@@ -15,9 +15,14 @@ function calculateDueInfo(dueDate, dueDay) {
   } else if (dueDay) {
     const curMonth = today.getMonth();
     const curYear = today.getFullYear();
-    targetDate = new Date(curYear, curMonth, dueDay);
+    const maxDaysThisMonth = new Date(curYear, curMonth + 1, 0).getDate();
+    const clampedDay = Math.min(parseInt(dueDay, 10), maxDaysThisMonth);
+    targetDate = new Date(curYear, curMonth, clampedDay);
     if (targetDate < today) {
-      targetDate = new Date(curYear, curMonth + 1, dueDay);
+      const nextMonth = curMonth + 1;
+      const maxDaysNextMonth = new Date(curYear, nextMonth + 1, 0).getDate();
+      const clampedNextDay = Math.min(parseInt(dueDay, 10), maxDaysNextMonth);
+      targetDate = new Date(curYear, nextMonth, clampedNextDay);
     }
   }
 

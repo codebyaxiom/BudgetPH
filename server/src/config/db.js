@@ -24,6 +24,8 @@ if (isPostgres) {
     pgSql = pgSql.replace(/CURDATE\(\)/gi, 'CURRENT_DATE');
     pgSql = pgSql.replace(/MONTH\(([^)]+)\)/gi, 'EXTRACT(MONTH FROM $1)');
     pgSql = pgSql.replace(/YEAR\(([^)]+)\)/gi, 'EXTRACT(YEAR FROM $1)');
+    pgSql = pgSql.replace(/DATE_SUB\s*\(\s*([^,]+)\s*,\s*INTERVAL\s+(\d+)\s+(\w+)\s*\)/gi, '($1 - INTERVAL \'$2 $3\')');
+    pgSql = pgSql.replace(/DATE_ADD\s*\(\s*([^,]+)\s*,\s*INTERVAL\s+(\d+)\s+(\w+)\s*\)/gi, '($1 + INTERVAL \'$2 $3\')');
     
     // Auto-replace MySQL ORDER BY FIELD
     pgSql = pgSql.replace(

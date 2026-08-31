@@ -55,18 +55,24 @@ export async function getMonthCalendarData(req, res) {
       }
     });
 
-    // 2. Fetch all obligations & check payment status for this month
+    // 2. Fetch all obligations & check payment status for this month (guaranteed 1 row per bill)
     const [obligations] = await pool.query(`
       SELECT o.id, o.name, o.category, o.amount, o.due_day, o.is_variable,
-             CASE WHEN op.id IS NOT NULL THEN 1 ELSE 0 END as is_paid,
-             op.paid_date
+             EXISTS (
+               SELECT 1 FROM obligation_payments op 
+               WHERE op.obligation_id = o.id 
+                 AND op.paid_date BETWEEN ? AND ?
+             ) as is_paid,
+             (
+               SELECT op.paid_date FROM obligation_payments op 
+               WHERE op.obligation_id = o.id 
+                 AND op.paid_date BETWEEN ? AND ?
+               ORDER BY op.paid_date DESC LIMIT 1
+             ) as paid_date
       FROM obligations o
-      LEFT JOIN obligation_payments op 
-        ON o.id = op.obligation_id 
-        AND op.paid_date BETWEEN ? AND ?
       WHERE o.user_id = ? AND o.is_active = 1
       ORDER BY o.due_day ASC
-    `, [startDate, endDate, userId]);
+    `, [startDate, endDate, startDate, endDate, userId]);
 
     // 3. Fetch active payday cycles in or overlapping this month
     const [paydayCycles] = await pool.query(`
@@ -92,6 +98,7 @@ export async function getMonthCalendarData(req, res) {
       monthNumber: mon,
       totalDays: lastDayOfMonth,
       summary: {
+        totalDays: lastDayOfMonth,
         totalExpenses: monthTotalExpenses,
         totalBills: monthTotalBills,
         paidBills: monthPaidBills,

@@ -1,4 +1,4 @@
-﻿import pool from '../config/db.js';
+import pool from '../config/db.js';
 
 export async function getAnalytics(req, res) {
   try {
@@ -24,13 +24,14 @@ export async function getAnalytics(req, res) {
     );
 
     // 3. Daily spending trend (last 14 days)
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const [dailyRows] = await pool.query(
       `SELECT expense_date, SUM(amount) as total 
        FROM expenses 
-       WHERE user_id = ? AND expense_date >= DATE_SUB(CURDATE(), INTERVAL 14 DAY)
+       WHERE user_id = ? AND expense_date >= ?
        GROUP BY expense_date 
        ORDER BY expense_date ASC`,
-      [userId]
+      [userId, fourteenDaysAgo]
     );
 
     // 4. Financial Health Score calculation
