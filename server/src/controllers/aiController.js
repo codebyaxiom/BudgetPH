@@ -2,6 +2,7 @@ import pool from '../config/db.js';
 import { getActivePaydayCycle, getCycleBudgetMetrics } from '../utils/calculator.js';
 import { aiToolDefinitions, executeAiTool } from '../utils/aiTools.js';
 import { scanImageWithOcr } from '../utils/ocrScanner.js';
+import { analyzeImageWithGemini } from '../utils/geminiVision.js';
 import axios from 'axios';
 import dotenv from 'dotenv';
 dotenv.config();
@@ -224,11 +225,27 @@ export async function sendMessage(req, res) {
     let snapshot = await getUserFinancialSnapshot(userId);
 
     let ocrData = null;
+    let geminiVision = null;
     if (image_data) {
-      try {
-        ocrData = await scanImageWithOcr(image_data);
-      } catch (ocrErr) {
-        console.warn('OCR scan error (continuing):', ocrErr.message);
+      // Tier 1 Vision: Google Gemini Multimodal Vision
+      if (process.env.GEMINI_API_KEY) {
+        try {
+          const gvRes = await analyzeImageWithGemini(image_data, cleanMsg);
+          if (gvRes.success && gvRes.structuredData) {
+            geminiVision = gvRes.structuredData;
+          }
+        } catch (gvErr) {
+          console.warn('Gemini vision analysis error (continuing to OCR):', gvErr.message);
+        }
+      }
+
+      // Tier 2 Vision: Local High-Precision OCR (fallback if Gemini Vision unavailable)
+      if (!geminiVision) {
+        try {
+          ocrData = await scanImageWithOcr(image_data);
+        } catch (ocrErr) {
+          console.warn('OCR scan error (continuing):', ocrErr.message);
+        }
       }
     }
 
@@ -378,7 +395,9 @@ WANTS & WISHLIST BUFFER (${snapshot.pending_wishlist_count} items, Total: ₱${N
 When you execute a tool, warmly confirm the exact details in your response.`;
 
       let textPrompt = cleanMsg;
-      if (ocrData && ocrData.rawText) {
+      if (geminiVision) {
+        textPrompt = `${cleanMsg}\n\n[MULTIMODAL VISION RECOGNITION DATA:\n- Identified Item/Biller: "${geminiVision.item_name}"\n- Active Sale Price: ₱${geminiVision.price}\n- Original Price: ₱${geminiVision.original_price || 'N/A'}\n- Intent/Category: ${geminiVision.intent_type} / ${geminiVision.category}\n- Visual Summary: ${geminiVision.summary}\n]`;
+      } else if (ocrData && ocrData.rawText) {
         textPrompt = `${cleanMsg}\n\n[ATTACHED IMAGE OCR ANALYSIS (Extracted text from user photo/screenshot):\n${ocrData.rawText}\nDetected Amounts: ${ocrData.detectedPrices.map(p => `₱${p}`).join(', ')}\n]`;
       } else if (image_data) {
         textPrompt = `${cleanMsg}\n[Attached Item/Document Context: User attached an image or screenshot for "${cleanMsg}"]`;
@@ -484,7 +503,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
       if (!aiResponse && geminiKey) {
         try {
-          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`;
           const gPayload = {
             contents: [
               {
@@ -503,7 +522,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
           if (gText) {
             aiResponse = gText;
             usedEngine = 'gemini';
-            usedModel = 'Google Gemini 2.0 Flash';
+            usedModel = 'Google Gemini 3.6 Flash';
           }
         } catch (gErr) {
           console.warn('Gemini LLM fallback skipped:', gErr.message);
@@ -655,9 +674,9 @@ When you execute a tool, warmly confirm the exact details in your response.`;
           }
         }
 
-        const defaultPrice = prevItemPrice || ocrData?.detectedPrices?.[0] || 199;
+        const defaultPrice = geminiVision?.price || prevItemPrice || ocrData?.detectedPrices?.[0] || 199;
         const { amount: amt } = parseTaglishAmountAndDueDay(msg, defaultPrice, 15);
-        let itemName = prevItemName || 'Wishlist Item';
+        let itemName = geminiVision?.item_name || prevItemName || 'Wishlist Item';
         if (msg.includes('screw driver') || msg.includes('screwdriver') || ocrData?.rawText?.toLowerCase().includes('screwdriver')) itemName = '115 in 1 Multifunctional Screwdriver Set';
         else if (msg.includes('solar') || ocrData?.rawText?.toLowerCase().includes('solar')) itemName = 'HAINAXIN Solar Light Outdoor Floodlight';
         else if (msg.includes('sapatos') || msg.includes('shoes')) itemName = 'Shoes';

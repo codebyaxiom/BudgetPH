@@ -15,12 +15,17 @@ export async function analyzeImageWithGemini(base64DataUrl, userMessage = '', ap
 
   try {
     const matches = base64DataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-    const mimeType = matches ? matches[1] : 'image/jpeg';
+    const mimeType = matches ? matches[1] : 'image/png';
     const base64Data = matches ? matches[2] : base64DataUrl;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+    const models = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+    let lastError = null;
 
-    const prompt = `You are the Vision & OCR Intelligence module for BudgetPH, an intelligent Filipino fintech assistant.
+    for (const mName of models) {
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${geminiKey}`;
+
+        const prompt = `You are the Vision & OCR Intelligence module for BudgetPH, an intelligent Filipino fintech assistant.
 Examine this image carefully (which is a screenshot from Shopee/Lazada/TikTok Shop, a utility bill like Meralco/Maynilad, a store receipt, or a handwritten utang/pautang list).
 
 Extract the following information:
@@ -43,53 +48,58 @@ Return your findings in this JSON format:
 
 User Note: "${userMessage}"`;
 
-    const payload = {
-      contents: [
-        {
-          parts: [
-            { text: prompt },
+        const payload = {
+          contents: [
             {
-              inline_data: {
-                mime_type: mimeType,
-                data: base64Data
-              }
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: mimeType,
+                    data: base64Data
+                  }
+                }
+              ]
             }
-          ]
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            response_mime_type: 'application/json'
+          }
+        };
+
+        const response = await axios.post(endpoint, payload, {
+          headers: { 'Content-Type': 'application/json' },
+          timeout: 20000
+        });
+
+        const candidate = response.data?.candidates?.[0];
+        const textOutput = candidate?.content?.parts?.[0]?.text;
+        if (!textOutput) continue;
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(textOutput);
+        } catch (e) {
+          parsed = null;
         }
-      ],
-      generationConfig: {
-        temperature: 0.2,
-        response_mime_type: 'application/json'
+
+        return {
+          success: true,
+          model: `Google Gemini (${mName})`,
+          resultText: textOutput,
+          structuredData: parsed
+        };
+      } catch (mErr) {
+        lastError = mErr.response?.data?.error?.message || mErr.message;
+        console.warn(`Gemini model ${mName} failed:`, lastError);
       }
-    };
-
-    const response = await axios.post(endpoint, payload, {
-      headers: { 'Content-Type': 'application/json' },
-      timeout: 20000
-    });
-
-    const candidate = response.data?.candidates?.[0];
-    const textOutput = candidate?.content?.parts?.[0]?.text;
-    if (!textOutput) {
-      return { success: false, error: 'Empty Gemini vision response' };
     }
 
-    let parsed = null;
-    try {
-      parsed = JSON.parse(textOutput);
-    } catch (e) {
-      parsed = null;
-    }
-
-    return {
-      success: true,
-      model: 'Gemini 2.0 Flash Vision',
-      resultText: textOutput,
-      structuredData: parsed
-    };
+    return { success: false, error: lastError || 'All Gemini models failed' };
   } catch (err) {
     const errorDetails = err.response?.data?.error?.message || err.message;
-    console.warn('Gemini Vision Warning:', errorDetails);
+    console.warn('Gemini Vision Exception:', errorDetails);
     return { success: false, error: errorDetails };
   }
 }
