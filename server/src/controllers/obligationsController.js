@@ -1,5 +1,5 @@
 import pool from '../config/db.js';
-import { getObligationStatus, getActivePaydayCycle, getClampedDueDay } from '../utils/calculator.js';
+import { getObligationStatus, getActivePaydayCycle, getClampedDueDay, calculateInstallmentMonthsRemaining } from '../utils/calculator.js';
 
 export async function getObligations(req, res) {
   try {
@@ -41,7 +41,7 @@ export async function getObligations(req, res) {
       const monthly = parseFloat(ob.monthly_amount || ob.amount);
       const endM = ob.end_month;
       const endY = ob.end_year;
-      const totalMonths = isInst && endM && endY ? Math.max(1, (endY - currentYear) * 12 + (endM - currentMonth) + 1) : 1;
+      const totalMonths = isInst && endM ? calculateInstallmentMonthsRemaining(ob.due_day, endM, endY) : 1;
       const total = ob.total_amount ? parseFloat(ob.total_amount) : (isInst && endM ? (totalMonths * monthly) : monthly);
       const rem = ob.remaining_balance !== null && ob.remaining_balance !== undefined ? parseFloat(ob.remaining_balance) : total;
 
@@ -88,8 +88,8 @@ export async function saveObligation(req, res) {
     let finalEndYear = end_year ? parseInt(end_year, 10) : null;
 
     if (is_installment) {
-      if (finalEndMonth && finalEndYear && !finalTotal) {
-        const totalMonths = Math.max(1, (finalEndYear - currentYear) * 12 + (finalEndMonth - currentMonth) + 1);
+      if (finalEndMonth && !finalTotal) {
+        const totalMonths = calculateInstallmentMonthsRemaining(due_day, finalEndMonth, finalEndYear);
         finalTotal = totalMonths * finalMonthly;
         if (finalRemaining === null) {
           finalRemaining = finalTotal;

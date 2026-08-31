@@ -1,5 +1,5 @@
 import pool from '../config/db.js';
-import { getActivePaydayCycle, getCycleBudgetMetrics } from './calculator.js';
+import { getActivePaydayCycle, getCycleBudgetMetrics, calculateInstallmentMonthsRemaining } from './calculator.js';
 
 export const aiToolDefinitions = [
   {
@@ -733,7 +733,7 @@ export async function executeAiTool(name, args, userId = 1) {
           if (endMonth < currentMonth && !args.end_year) {
             endYear = currentYear + 1;
           }
-          const totalMonths = Math.max(1, (endYear - currentYear) * 12 + (endMonth - currentMonth) + 1);
+          const totalMonths = calculateInstallmentMonthsRemaining(dueDay, endMonth, endYear);
           if (!args.total_amount) {
             totalAmount = totalMonths * amount;
           }
@@ -1041,7 +1041,7 @@ export async function executeAiTool(name, args, userId = 1) {
         let remainingBalance = target.remaining_balance;
 
         if (newIsInstallment && newEndMonth) {
-          const totalMonths = Math.max(1, (newEndYear - currentYear) * 12 + (newEndMonth - currentMonth) + 1);
+          const totalMonths = calculateInstallmentMonthsRemaining(newDueDay, newEndMonth, newEndYear);
           totalAmount = totalMonths * newAmount;
           remainingBalance = totalAmount;
         } else if (!newIsInstallment) {

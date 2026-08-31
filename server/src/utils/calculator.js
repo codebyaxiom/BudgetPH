@@ -16,6 +16,33 @@ export function getClampedDueDay(year, month, dueDay) {
   return Math.min(parseInt(dueDay, 10), maxDayInMonth);
 }
 
+/**
+ * Calculates the exact remaining installment payment months from today until target end date.
+ * If the due_day has already passed this month, the first payment starts next month.
+ */
+export function calculateInstallmentMonthsRemaining(dueDay, endMonth, endYear) {
+  if (!endMonth) return 1;
+  const now = new Date();
+  const currentDay = now.getDate();
+  let startMonth = now.getMonth() + 1;
+  let startYear = now.getFullYear();
+
+  // If due day has already passed in the current month, next payment starts next month
+  if (dueDay && parseInt(dueDay, 10) < currentDay) {
+    startMonth += 1;
+    if (startMonth > 12) {
+      startMonth = 1;
+      startYear += 1;
+    }
+  }
+
+  const targetYear = endYear ? parseInt(endYear, 10) : (parseInt(endMonth, 10) < startMonth ? startYear + 1 : startYear);
+  const targetMonth = parseInt(endMonth, 10);
+
+  const months = (targetYear - startYear) * 12 + (targetMonth - startMonth) + 1;
+  return Math.max(1, months);
+}
+
 export function getObligationStatus(dueDay, isPaid, month = null, year = null) {
   if (isPaid) return 'paid';
   const now = new Date();
