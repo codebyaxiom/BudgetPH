@@ -479,10 +479,32 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         'december': 12, 'disyembre': 12, 'dec': 12
       };
 
+      // Smart Taglish parser to accurately separate due date (e.g. ika-30, sa 15) vs. amount (e.g. 1000, 2500)
+      const parseTaglishAmountAndDueDay = (text, defaultAmt = 1000, defaultDay = 15) => {
+        const clean = text.toLowerCase();
+        let detectedDueDay = defaultDay;
+        const dueMatch = clean.match(/(?:ika[\s-]*|sa\s+|day\s+|tuwing\s+)(\d{1,2})(?:\s*st|\s*nd|\s*rd|\s*th)?(?:\s*(?:na\s+araw|araw|ng\s+buwan|petsa))?/);
+        if (dueMatch) {
+          const dVal = parseInt(dueMatch[1]);
+          if (dVal >= 1 && dVal <= 31) detectedDueDay = dVal;
+        }
+
+        const allNums = [...clean.matchAll(/\b\d+[\d,]*(?:\.\d+)?\b/g)].map(m => parseFloat(m[0].replace(/,/g, '')));
+        let detectedAmount = defaultAmt;
+        if (allNums.length > 0) {
+          const nonDueNums = dueMatch ? allNums.filter(n => n !== detectedDueDay) : allNums;
+          if (nonDueNums.length > 0) {
+            detectedAmount = nonDueNums[nonDueNums.length - 1];
+          } else if (!dueMatch) {
+            detectedAmount = allNums[0];
+          }
+        }
+        return { amount: detectedAmount, dueDay: detectedDueDay };
+      };
+
       // 0. Check for Pautang / Paluwal / Abonado (Lending money out / Fronting cash)
       if (msg.includes('pinautang') || msg.includes('pautang') || msg.includes('nagpautang') || msg.includes('umutang sakin') || msg.includes('umutang sa akin') || msg.includes('humiram sakin') || msg.includes('humiram sa akin') || msg.includes('paluwal') || msg.includes('abonado')) {
-        const amtMatch = msg.match(/\d+[\d,]*/);
-        const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1000;
+        const { amount: amt, dueDay: targetDueDay } = parseTaglishAmountAndDueDay(msg, 1000, 30);
         
         let personName = 'Kaibigan';
         if (msg.includes('jimmy')) personName = 'Jimmy';
@@ -494,21 +516,22 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         actionReceipt = await executeAiTool('add_obligation_or_debt', {
           name: `Pautang kay ${personName}`,
           amount: amt,
-          due_day: 30,
+          due_day: targetDueDay,
           category: 'personal',
           debt_type: 'receivable',
           notes: 'Pautang / Paluwal collectible'
         }, userId);
 
         aiResponse = isTL
-          ? `✅ **Naitala bilang Pautang (Receivable Asset)!**\n- **May Utang:** ${personName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Due Date:** Ika-30 ng susunod na buwan\n- **Saan makikita:** Pumunta sa **Utang & Debt Ledger** sa sidebar (sa ilalim ng Planning & Budgets) at i-click ang **'They Owe Me (Pautang)'** tab! May 1-click **Singil Reminder Generator** ka doon kapag sisingilin mo na siya.`
-          : `✅ **Recorded as Pautang (Receivable Asset)!**\n- **Debtor:** ${personName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Due Date:** 30th of next month\n- **Where to check:** Go to the **Utang & Debt Ledger** in the sidebar (under Planning & Budgets) and click the **'They Owe Me (Pautang)'** tab! You can also generate 1-click Singil reminders there when it's time to collect.`;
+          ? `✅ **Naitala bilang Pautang (Receivable Asset)!**\n- **May Utang:** ${personName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Due Date:** Ika-${targetDueDay} ng susunod na buwan\n- **Saan makikita:** Pumunta sa **Utang & Debt Ledger** sa sidebar (sa ilalim ng Planning & Budgets) at i-click ang **'They Owe Me (Pautang)'** tab! May 1-click **Singil Reminder Generator** ka doon kapag sisingilin mo na siya.`
+          : `✅ **Recorded as Pautang (Receivable Asset)!**\n- **Debtor:** ${personName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Due Date:** ${targetDueDay}th of next month\n- **Where to check:** Go to the **Utang & Debt Ledger** in the sidebar (under Planning & Budgets) and click the **'They Owe Me (Pautang)'** tab! You can also generate 1-click Singil reminders there when it's time to collect.`;
       }
       // 0.1 Check for Debt Forgiveness / Waiver
       else if (msg.includes('pinatawad') || msg.includes('patawarin') || msg.includes('waived') || msg.includes('forgive')) {
         let billTarget = 'utang';
         if (msg.includes('maria')) billTarget = 'Maria';
         else if (msg.includes('joel')) billTarget = 'Joel';
+        else if (msg.includes('jimmy')) billTarget = 'Jimmy';
         
         actionReceipt = await executeAiTool('waive_or_forgive_debt', { bill_name: billTarget, notes: 'Pinatawad / Waived' }, userId);
         aiResponse = isTL
@@ -517,8 +540,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       }
       // 0.2 Check for Wishlist / Wants Delay Buffer
       else if (msg.includes('wishlist') || msg.includes('gusto ko sanang') || msg.includes('ipon muna') || msg.includes('balak kong bilhin') || msg.includes('plano kong bilhin')) {
-        const amtMatch = msg.match(/\d+[\d,]*/);
-        const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1500;
+        const { amount: amt } = parseTaglishAmountAndDueDay(msg, 1500, 15);
         
         actionReceipt = await executeAiTool('add_to_wishlist', {
           name: 'Wishlist Item',
@@ -533,11 +555,11 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       }
       // 1. Check for Advance Payment / Debt Settlement
       else if ((msg.includes('advance') || msg.includes('bayad') || msg.includes('paid') || msg.includes('sinuklian')) && (msg.includes('utang') || msg.includes('bill') || msg.includes('month') || msg.includes('buwan') || msg.includes('hiniram'))) {
-        const amtMatch = msg.match(/\d+[\d,]*/);
-        const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 0;
+        const { amount: amt } = parseTaglishAmountAndDueDay(msg, 0, 15);
         
         let targetName = 'utang';
         if (msg.includes('aunt maria') || msg.includes('maria') || msg.includes('tita maria')) targetName = 'Aunt Maria';
+        else if (msg.includes('jimmy')) targetName = 'Jimmy';
         else if (msg.includes('kuryente') || msg.includes('meralco')) targetName = 'Kuryente';
         else if (msg.includes('tubig')) targetName = 'Tubig';
         else if (msg.includes('internet') || msg.includes('wifi')) targetName = 'Internet';
@@ -547,8 +569,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       }
       // 2. Check for Adding Utang / Installment Bill / Regular Obligation
       else if (msg.includes('utang') || msg.includes('loan') || msg.includes('bill') || msg.includes('bayarin') || msg.includes('5-6')) {
-        const amtMatch = msg.match(/\d+[\d,]*/);
-        const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1000;
+        const { amount: amt, dueDay: targetDueDay } = parseTaglishAmountAndDueDay(msg, 1000, 15);
         
         let billName = 'Utang / Loan';
         if (msg.includes('aunt maria') || msg.includes('maria') || msg.includes('tita maria')) billName = 'Utang - Aunt Maria';
