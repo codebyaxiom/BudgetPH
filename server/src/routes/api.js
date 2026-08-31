@@ -10,6 +10,7 @@ import * as settings from '../controllers/settingsController.js';
 import * as wishlist from '../controllers/wishlistController.js';
 import * as calendar from '../controllers/calendarController.js';
 import * as onboarding from '../controllers/onboardingController.js';
+import * as utang from '../controllers/utangController.js';
 import * as ai from '../controllers/aiController.js';
 
 const router = express.Router();
@@ -41,6 +42,15 @@ router.post('/obligations', obligations.saveObligation);
 router.post('/obligations/pay', obligations.markPaid);
 router.post('/obligations/unpay', obligations.unmarkPaid);
 router.delete('/obligations/:id', obligations.deleteObligation);
+
+// Utang & Debt Ledger
+router.get('/utang', utang.getUtangList);
+router.get('/utang/:id', utang.getUtangById);
+router.post('/utang', utang.saveUtang);
+router.post('/utang/payment', utang.recordPayment);
+router.post('/utang/:id/forgive', utang.forgiveUtang);
+router.delete('/utang/:id', utang.deleteUtang);
+router.get('/utang/:id/reminder', utang.generateReminder);
 
 // Allowances
 router.get('/allowances', allowances.getAllowances);

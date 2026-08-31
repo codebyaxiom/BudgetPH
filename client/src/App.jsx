@@ -9,6 +9,7 @@ import { CalendarPage } from './pages/CalendarPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { PaydayPage } from './pages/PaydayPage';
 import { ObligationsPage } from './pages/ObligationsPage';
+import { UtangPage } from './pages/UtangPage';
 import { AllowancesPage } from './pages/AllowancesPage';
 import { SavingsPage } from './pages/SavingsPage';
 import { WishlistPage } from './pages/WishlistPage';
@@ -63,6 +64,7 @@ export default function App() {
           {activeTab === 'reports' && <ReportsPage />}
           {activeTab === 'payday' && <PaydayPage setActiveTab={setActiveTab} />}
           {activeTab === 'obligations' && <ObligationsPage />}
+          {activeTab === 'utang' && <UtangPage />}
           {activeTab === 'allowances' && <AllowancesPage />}
           {activeTab === 'wishlist' && <WishlistPage />}
           {activeTab === 'savings' && <SavingsPage />}

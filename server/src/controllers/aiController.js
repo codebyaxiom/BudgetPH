@@ -48,14 +48,24 @@ export async function getUserFinancialSnapshot(userId = 1) {
     [userId]
   );
 
-  // 4. Wants & Wishlist
+  // 5. Wants & Wishlist
   const [wishlistRows] = await pool.query(
     "SELECT id, name, estimated_amount, priority FROM wishlist_items WHERE user_id = ? AND status = 'pending' ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END",
     [userId]
   );
   const totalWishlistCost = wishlistRows.reduce((acc, w) => acc + parseFloat(w.estimated_amount || 0), 0);
 
-  // 5. Today's Logged Expenses Breakdown
+  // 6. Utang & Pautang (Debt Ledger)
+  const [utangRows] = await pool.query(
+    "SELECT id, direction, person_name, total_amount, amount_paid, due_date, due_day, status FROM utang WHERE user_id = ? AND is_settled = 0",
+    [userId]
+  );
+  const activeUtang = utangRows.filter(u => u.direction === 'i_owe');
+  const activePautang = utangRows.filter(u => u.direction === 'they_owe');
+  const totalUtangRemaining = activeUtang.reduce((sum, u) => sum + Math.max(0, parseFloat(u.total_amount) - parseFloat(u.amount_paid || 0)), 0);
+  const totalPautangRemaining = activePautang.reduce((sum, u) => sum + Math.max(0, parseFloat(u.total_amount) - parseFloat(u.amount_paid || 0)), 0);
+
+  // 7. Today's Logged Expenses Breakdown
   const [todayExpRows] = await pool.query(
     `SELECT id, description, amount, category, mood, expense_date
      FROM expenses
@@ -64,7 +74,7 @@ export async function getUserFinancialSnapshot(userId = 1) {
     [userId]
   );
 
-  // 6. User and Income Profile
+  // 8. User and Income Profile
   const [userRows] = await pool.query('SELECT name FROM users WHERE id = ?', [userId]);
   const [incomeRows] = await pool.query('SELECT frequency, payday_1, payday_2 FROM income_sources WHERE user_id = ? AND is_active = 1 LIMIT 1', [userId]);
 
@@ -113,6 +123,15 @@ export async function getUserFinancialSnapshot(userId = 1) {
     pending_wishlist_count: wishlistRows.length,
     total_wishlist_cost: totalWishlistCost,
     wishlist_summary: wishlistRows.map(w => `${w.name} (₱${Number(w.estimated_amount).toLocaleString()} [${w.priority}])`).join(', ') || 'No saved wants yet',
+
+    // Utang & Debt Ledger
+    total_utang_owed: totalUtangRemaining,
+    active_utang_count: activeUtang.length,
+    utang_list: activeUtang.map(u => `${u.person_name} (₱${(Number(u.total_amount) - Number(u.amount_paid || 0)).toLocaleString()} remaining)`).join(', ') || 'No active debts owed 🎉',
+    total_pautang_collectible: totalPautangRemaining,
+    active_pautang_count: activePautang.length,
+    pautang_list: activePautang.map(u => `${u.person_name} (₱${(Number(u.total_amount) - Number(u.amount_paid || 0)).toLocaleString()} to collect)`).join(', ') || 'No active collectibles',
+    net_debt_position: totalPautangRemaining - totalUtangRemaining,
     
     // Today's Expenses Breakdown
     today_expenses_count: todayExpRows.length,

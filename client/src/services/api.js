@@ -51,6 +51,15 @@ export const markObligationPaid = (payload) => request('/obligations/pay', { met
 export const unmarkObligationPaid = (id) => request('/obligations/unpay', { method: 'POST', body: { obligation_id: id } });
 export const deleteObligation = (id) => request(`/obligations/${id}`, { method: 'DELETE' });
 
+// Utang & Debt Ledger
+export const fetchUtangList = () => request('/utang');
+export const fetchUtangById = (id) => request(`/utang/${id}`);
+export const saveUtang = (payload) => request('/utang', { method: 'POST', body: payload });
+export const recordUtangPayment = (payload) => request('/utang/payment', { method: 'POST', body: payload });
+export const forgiveUtang = (id, notes = '') => request(`/utang/${id}/forgive`, { method: 'POST', body: { notes } });
+export const deleteUtang = (id) => request(`/utang/${id}`, { method: 'DELETE' });
+export const generateUtangReminder = (id, tone = 'polite', lang = 'tl') => request(`/utang/${id}/reminder?tone=${tone}&lang=${lang}`);
+
 // Allowances
 export const fetchAllowances = () => request('/allowances');
 export const addFamilyMember = (payload) => request('/allowances/member', { method: 'POST', body: payload });

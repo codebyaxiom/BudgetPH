@@ -672,6 +672,32 @@ export async function executeAiTool(name, args, userId = 1) {
           ]
         );
 
+        // Also synchronize to utang ledger table if this is a loan, debt, or receivable
+        if (category === 'loan' || debtType === 'receivable' || isInstallment) {
+          try {
+            await pool.query(
+              `INSERT INTO utang (
+                user_id, direction, person_name, total_amount, amount_paid,
+                monthly_payment, due_date, due_day, category, cutoff_assignment, status, notes, is_settled
+              ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'active', ?, 0)`,
+              [
+                userId,
+                debtType === 'receivable' ? 'they_owe' : 'i_owe',
+                name,
+                totalAmount,
+                isInstallment ? amount : null,
+                dueDate,
+                dueDay,
+                category === 'loan' ? 'personal' : 'other',
+                cutoffAssignment,
+                notes
+              ]
+            );
+          } catch (syncErr) {
+            console.warn('Utang ledger sync note:', syncErr.message);
+          }
+        }
+
         return {
           success: true,
           action_type: 'add_obligation_or_debt',
@@ -762,6 +788,26 @@ export async function executeAiTool(name, args, userId = 1) {
            WHERE id = ? AND user_id = ?`,
           [target.id, userId]
         );
+
+        try {
+          const [utangMatch] = await pool.query(
+            `SELECT id FROM utang WHERE user_id = ? AND is_settled = 0 AND (LOWER(person_name) LIKE ? OR LOWER(description) LIKE ?)`,
+            [userId, `%${rawBill}%`, `%${rawBill}%`]
+          );
+          for (const u of utangMatch) {
+            await pool.query(
+              `UPDATE utang SET is_settled = 1, status = 'forgiven', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+              [u.id]
+            );
+            await pool.query(
+              `INSERT INTO utang_payments (utang_id, user_id, amount, payment_date, payment_type, balance_after, notes)
+               VALUES (?, ?, 0, CURRENT_DATE, 'forgiven', 0, 'Waived/Forgiven by creditor')`,
+              [u.id, userId]
+            );
+          }
+        } catch (uErr) {
+          console.warn('Utang forgiveness sync note:', uErr.message);
+        }
 
         return {
           success: true,
@@ -956,6 +1002,34 @@ export async function executeAiTool(name, args, userId = 1) {
             `UPDATE obligations SET partial_paid_amount = ?, status = ? WHERE id = ? AND user_id = ?`,
             [newPartialPaid, newStatus, target.id, userId]
           );
+        }
+
+        // Also synchronize to utang ledger if matching utang item exists
+        try {
+          const [matchingUtang] = await pool.query(
+            `SELECT * FROM utang WHERE user_id = ? AND is_settled = 0 AND (LOWER(person_name) LIKE ? OR LOWER(description) LIKE ?)`,
+            [userId, `%${rawBill}%`, `%${rawBill}%`]
+          );
+          for (const u of matchingUtang) {
+            const uPrevPaid = parseFloat(u.amount_paid || 0);
+            const uTotal = parseFloat(u.total_amount || 0);
+            const uNewPaid = uPrevPaid + finalPaymentAmt;
+            const uNewRem = Math.max(0, uTotal - uNewPaid);
+            const uSettled = uNewRem <= 0 ? 1 : 0;
+            const uStat = uSettled ? 'settled' : 'partially_paid';
+
+            await pool.query(
+              `UPDATE utang SET amount_paid = ?, is_settled = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+              [uNewPaid, uSettled, uStat, u.id]
+            );
+            await pool.query(
+              `INSERT INTO utang_payments (utang_id, user_id, amount, payment_date, payment_type, balance_after, notes)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [u.id, userId, finalPaymentAmt, todayStr, isPartial ? 'partial' : 'payment', uNewRem, 'Paid via AI Chat']
+            );
+          }
+        } catch (uSyncErr) {
+          console.warn('Utang payment sync note:', uSyncErr.message);
         }
 
         return {

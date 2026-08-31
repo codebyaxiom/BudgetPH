@@ -17,6 +17,7 @@ export function Header({ activeTab, onOpenMobileMenu, setActiveTab }) {
     reports: t('reports'),
     payday: t('payday'),
     obligations: t('obligations'),
+    utang: t('utang_ledger'),
     allowances: t('allowances'),
     wishlist: t('wishlist'),
     savings: t('savings'),

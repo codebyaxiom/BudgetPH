@@ -192,14 +192,22 @@ async function initV2Database() {
       CREATE TABLE IF NOT EXISTS utang (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,
-        direction ENUM('i_owe','they_owe') NOT NULL,
-        person_name VARCHAR(100) NOT NULL,
+        direction ENUM('i_owe','they_owe') NOT NULL DEFAULT 'i_owe',
+        person_name VARCHAR(150) NOT NULL,
         total_amount DECIMAL(12,2) NOT NULL,
         amount_paid DECIMAL(12,2) DEFAULT 0,
+        monthly_payment DECIMAL(12,2),
+        interest_rate DECIMAL(5,2) DEFAULT 0,
         due_date DATE,
+        due_day INT,
+        category VARCHAR(50) DEFAULT 'personal',
+        cutoff_assignment ENUM('1st_cutoff','2nd_cutoff','split','auto') DEFAULT 'auto',
+        status VARCHAR(30) DEFAULT 'active',
         description TEXT,
+        notes TEXT,
         is_settled TINYINT(1) DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -209,7 +217,9 @@ async function initV2Database() {
         user_id INT NOT NULL,
         amount DECIMAL(12,2) NOT NULL,
         payment_date DATE NOT NULL,
-        notes VARCHAR(255),
+        payment_type VARCHAR(30) DEFAULT 'payment',
+        balance_after DECIMAL(12,2),
+        notes TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (utang_id) REFERENCES utang(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
