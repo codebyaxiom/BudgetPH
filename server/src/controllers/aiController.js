@@ -277,8 +277,11 @@ CRITICAL GROUND TRUTH & PRIVACY RULES:
 - When the user mentions paying a bill (e.g. "electricity", "kuryente", "meralco", "wifi", "internet"), IMMEDIATELY call the 'mark_bill_paid' tool.
 
 CRITICAL PINOY SLANG & FINANCIAL COLLOQUIALISMS DISAMBIGUATION:
-1. "PAUTANG" / "PINAUTANG" / "PALUWAL" / "ABONADO" (Lending Money Out / Fronting Cash):
-   - When user says "Pinautang ko si Joel ₱1,500", "Paluwal muna ako ng ₱1,200 sa dinner", or "Abonado ako sa supplies ₱800", this is a RECEIVABLE ASSET ('debt_type: receivable').
+1. "PAUTANG" / "PINAUTANG" / "UMUTANG SAKIN" / "HUMIRAM SAKIN" / "PALUWAL" / "ABONADO" (Lending Money Out / Fronting Cash / Collectibles):
+   - When user says "Umutang sakin si Jimmy ₱1,000", "Pinautang ko si Joel ₱1,500", "Humiram sakin ang pinsan ko ng ₱1,000", "Paluwal muna ako sa dinner", or "Abonado ako sa supplies", this is a RECEIVABLE ASSET ('debt_type: receivable').
+   - ALWAYS call 'add_obligation_or_debt' with 'debt_type: receivable'.
+   - NEVER tell the user to "just write it in notes" or that it is not tracked!
+   - ALWAYS explain to the user where to check it: "Pumunta sa **Utang & Debt Ledger** sa sidebar (sa ilalim ng Planning & Budgets) at i-click ang **'They Owe Me (Pautang)'** tab." Mention that they can track payments and use the 1-click **Singil Reminder Generator** there!
    - NEVER call 'log_expense'!
 2. "UTANG" / "HIRAM" (Borrowing Money):
    - When user says "May utang ako kay Maria", "Nanghiram ako kay Kuya", or "5-6 loan ₱5k", set 'debt_type: payable'.
@@ -477,12 +480,13 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       };
 
       // 0. Check for Pautang / Paluwal / Abonado (Lending money out / Fronting cash)
-      if (msg.includes('pinautang') || msg.includes('pautang') || msg.includes('nagpautang') || msg.includes('paluwal') || msg.includes('abonado')) {
+      if (msg.includes('pinautang') || msg.includes('pautang') || msg.includes('nagpautang') || msg.includes('umutang sakin') || msg.includes('umutang sa akin') || msg.includes('humiram sakin') || msg.includes('humiram sa akin') || msg.includes('paluwal') || msg.includes('abonado')) {
         const amtMatch = msg.match(/\d+[\d,]*/);
         const amt = amtMatch ? parseFloat(amtMatch[0].replace(/,/g, '')) : 1000;
         
         let personName = 'Kaibigan';
-        if (msg.includes('joel')) personName = 'Joel';
+        if (msg.includes('jimmy')) personName = 'Jimmy';
+        else if (msg.includes('joel')) personName = 'Joel';
         else if (msg.includes('mark')) personName = 'Mark';
         else if (msg.includes('maria')) personName = 'Maria';
         else if (msg.includes('tessie')) personName = 'Tessie';
@@ -497,8 +501,8 @@ When you execute a tool, warmly confirm the exact details in your response.`;
         }, userId);
 
         aiResponse = isTL
-          ? `✅ **Naitala bilang Pautang (Receivable Asset)!**\n- **Pangalan:** ${personName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Type:** Sisingilin sa sahod (Hindi ito ibinawas bilang expense!).`
-          : `✅ **Recorded as Pautang (Receivable Asset)!**\n- **Debtor:** ${personName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Type:** Collectible on payday (Not deducted as an expense!).`;
+          ? `✅ **Naitala bilang Pautang (Receivable Asset)!**\n- **May Utang:** ${personName}\n- **Halaga:** ₱${amt.toLocaleString()}\n- **Due Date:** Ika-30 ng susunod na buwan\n- **Saan makikita:** Pumunta sa **Utang & Debt Ledger** sa sidebar (sa ilalim ng Planning & Budgets) at i-click ang **'They Owe Me (Pautang)'** tab! May 1-click **Singil Reminder Generator** ka doon kapag sisingilin mo na siya.`
+          : `✅ **Recorded as Pautang (Receivable Asset)!**\n- **Debtor:** ${personName}\n- **Amount:** ₱${amt.toLocaleString()}\n- **Due Date:** 30th of next month\n- **Where to check:** Go to the **Utang & Debt Ledger** in the sidebar (under Planning & Budgets) and click the **'They Owe Me (Pautang)'** tab! You can also generate 1-click Singil reminders there when it's time to collect.`;
       }
       // 0.1 Check for Debt Forgiveness / Waiver
       else if (msg.includes('pinatawad') || msg.includes('patawarin') || msg.includes('waived') || msg.includes('forgive')) {
