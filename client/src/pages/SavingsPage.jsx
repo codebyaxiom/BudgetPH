@@ -136,7 +136,7 @@ export function SavingsPage() {
       </div>
 
       {/* Emergency Fund Benchmark Hero */}
-      <div className="bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-950 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+      <div data-tour="savings-runway-card" className="bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-950 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 dark:bg-white/10 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md">

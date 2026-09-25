@@ -312,7 +312,7 @@ export function UtangPage() {
       </div>
 
       {/* 4 Financial Pulse Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-tour="utang-ledger-card" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* 1. Total Utang (I Owe) */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:border-rose-300 dark:hover:border-rose-800/60 transition">

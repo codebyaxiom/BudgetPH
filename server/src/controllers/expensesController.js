@@ -1,9 +1,9 @@
-﻿import pool from '../config/db.js';
+import pool from '../config/db.js';
 import { getCycleBudgetMetrics, getActivePaydayCycle } from '../utils/calculator.js';
 
 export async function getDailyData(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const metrics = await getCycleBudgetMetrics(userId);
     const todayStr = new Date().toISOString().split('T')[0];
 
@@ -31,7 +31,7 @@ export async function getDailyData(req, res) {
 
 export async function getAllExpenses(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { startDate, endDate, category, search, limit = 50 } = req.query;
 
     let query = `
@@ -71,7 +71,7 @@ export async function getAllExpenses(req, res) {
 
 export async function logExpense(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { description, amount, category = 'other', mood = 'need', family_member_id, expense_date } = req.body;
 
     if (!description || !amount || parseFloat(amount) <= 0) {
@@ -96,7 +96,7 @@ export async function logExpense(req, res) {
 
 export async function deleteExpense(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     await pool.query('DELETE FROM expenses WHERE id = ? AND user_id = ?', [id, userId]);
     res.json({ success: true });

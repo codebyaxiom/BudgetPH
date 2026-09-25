@@ -3,7 +3,7 @@ import { getObligationStatus, getActivePaydayCycle, getClampedDueDay, calculateI
 
 export async function getObligations(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const currentMonth = new Date().getMonth() + 1;
     const currentYear = new Date().getFullYear();
 
@@ -66,7 +66,7 @@ export async function getObligations(req, res) {
 
 export async function saveObligation(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { 
       id, name, amount, category = 'other', due_day, frequency = 'monthly', 
       is_variable = false, is_active = 1, notes = '',
@@ -151,7 +151,7 @@ export async function saveObligation(req, res) {
 
 export async function toggleActive(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     await pool.query('UPDATE obligations SET is_active = 1 - is_active WHERE id = ? AND user_id = ?', [id, userId]);
     res.json({ success: true });
@@ -162,7 +162,7 @@ export async function toggleActive(req, res) {
 
 export async function deleteObligation(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     await pool.query('DELETE FROM obligations WHERE id = ? AND user_id = ?', [id, userId]);
     res.json({ success: true });
@@ -173,7 +173,7 @@ export async function deleteObligation(req, res) {
 
 export async function markPaid(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { obligation_id, paid_date, amount_paid, is_advance = false, months_to_advance = 1 } = req.body;
 
     const [obRows] = await pool.query('SELECT * FROM obligations WHERE id = ? AND user_id = ?', [obligation_id, userId]);
@@ -247,7 +247,7 @@ export async function markPaid(req, res) {
 
 export async function unmarkPaid(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { obligation_id } = req.body;
     const currentMonth = new Date().getMonth() + 1;
     const currentYear = new Date().getFullYear();

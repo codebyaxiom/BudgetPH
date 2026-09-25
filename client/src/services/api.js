@@ -2,12 +2,19 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
+  const token = localStorage.getItem('budgetph_auth_token');
+  const headers = {
+    'Content-Type': 'application/json',
+    ...options.headers,
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const config = {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
     ...options,
+    headers,
   };
 
   if (config.body && typeof config.body === 'object') {
@@ -22,6 +29,17 @@ async function request(endpoint, options = {}) {
   return res.json();
 }
 
+// Authentication
+export const registerUser = (payload) => request('/auth/register', { method: 'POST', body: payload });
+export const registerRequest = (payload) => request('/auth/register-request', { method: 'POST', body: payload });
+export const verifyRegistrationOtp = (payload) => request('/auth/verify-registration-otp', { method: 'POST', body: payload });
+export const loginUser = (payload) => request('/auth/login', { method: 'POST', body: payload });
+export const fetchCurrentUser = () => request('/auth/me');
+export const updatePassword = (payload) => request('/auth/password', { method: 'POST', body: payload });
+export const forgotPassword = (payload) => request('/auth/forgot-password', { method: 'POST', body: payload });
+export const verifyResetOtp = (payload) => request('/auth/verify-reset-otp', { method: 'POST', body: payload });
+export const resetPassword = (payload) => request('/auth/reset-password', { method: 'POST', body: payload });
+
 // Onboarding
 export const fetchOnboardingStatus = () => request('/onboarding/status');
 export const completeFastTrackOnboarding = (payload) => request('/onboarding/fast-track', { method: 'POST', body: payload });
@@ -34,6 +52,7 @@ export const fetchDashboard = () => request('/dashboard');
 export const fetchPaydaySetup = () => request('/payday/setup');
 export const simulatePayday = (payload) => request('/payday/simulate', { method: 'POST', body: payload });
 export const fetchPaydayCycles = () => request('/payday/cycles');
+export const reconcileCashInHand = (payload) => request('/payday/reconcile', { method: 'POST', body: payload });
 
 // Expenses
 export const fetchDailyData = () => request('/expenses/daily');

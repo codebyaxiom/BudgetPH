@@ -55,7 +55,7 @@ function calculateDueInfo(dueDate, dueDay) {
  */
 export async function getUtangList(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
 
     // Fetch all utang records
     const [rows] = await pool.query(
@@ -155,7 +155,7 @@ export async function getUtangList(req, res) {
  */
 export async function getUtangById(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
 
     const [rows] = await pool.query('SELECT * FROM utang WHERE id = ? AND user_id = ?', [id, userId]);
@@ -203,7 +203,7 @@ export async function getUtangById(req, res) {
  */
 export async function saveUtang(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const {
       id,
       direction = 'i_owe',
@@ -272,7 +272,7 @@ export async function saveUtang(req, res) {
  */
 export async function recordPayment(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const {
       utang_id,
       amount,
@@ -342,7 +342,7 @@ export async function recordPayment(req, res) {
  */
 export async function forgiveUtang(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     const { notes = 'Debt forgiven / waived' } = req.body;
 
@@ -389,7 +389,7 @@ export async function forgiveUtang(req, res) {
  */
 export async function deleteUtang(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
 
     await pool.query('DELETE FROM utang_payments WHERE utang_id = ? AND user_id = ?', [id, userId]);
@@ -407,7 +407,7 @@ export async function deleteUtang(req, res) {
  */
 export async function generateReminder(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     const { tone = 'polite', lang = 'tl' } = req.query;
 

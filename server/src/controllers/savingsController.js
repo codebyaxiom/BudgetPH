@@ -2,7 +2,7 @@ import pool from '../config/db.js';
 
 export async function getSavings(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const [goals] = await pool.query(
       'SELECT * FROM savings_goals WHERE user_id = ? AND is_active = 1 ORDER BY created_at DESC',
       [userId]
@@ -113,7 +113,7 @@ export async function getSavings(req, res) {
 
 export async function createGoal(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { name, type = 'regular', target_amount, current_amount = 0, target_date, per_payday_contribution = 0 } = req.body;
 
     const [result] = await pool.query(
@@ -129,7 +129,7 @@ export async function createGoal(req, res) {
 
 export async function depositToGoal(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { goal_id, amount } = req.body;
     const deposit = parseFloat(amount) || 0;
 
@@ -150,7 +150,7 @@ export async function depositToGoal(req, res) {
 
 export async function withdrawFromGoal(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { goal_id, amount, reason = 'Emergency expense' } = req.body;
     const withdrawAmt = parseFloat(amount) || 0;
 
@@ -184,7 +184,7 @@ export async function withdrawFromGoal(req, res) {
 
 export async function deleteGoal(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
 
     await pool.query('UPDATE savings_goals SET is_active = 0 WHERE id = ? AND user_id = ?', [id, userId]);

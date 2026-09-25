@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useBudgetStore } from '../stores/useBudgetStore';
 import { useLanguageStore } from '../stores/useLanguageStore';
-import { Wallet, Calendar, AlertTriangle, CheckCircle2, TrendingUp, ArrowRight, DollarSign, Clock, Sparkles, Receipt } from 'lucide-react';
+import { Wallet, AlertTriangle, CheckCircle2, TrendingUp, ArrowRight, DollarSign, Clock, Sparkles, Receipt, PlusCircle, CreditCard, Bot, Edit3 } from 'lucide-react';
 import * as api from '../services/api';
 import { getBillDueStatus } from '../utils/billStatus';
+import { ReconcileModal } from '../components/common/ReconcileModal';
 
 export function DashboardPage({ setActiveTab }) {
   const { dashboardData, proactiveAlerts, isLoadingDashboard, loadDashboard, openExpenseModal } = useBudgetStore();
   const { language, t } = useLanguageStore();
+  const [isReconcileOpen, setIsReconcileOpen] = useState(false);
 
   useEffect(() => {
     loadDashboard();
@@ -55,7 +57,9 @@ export function DashboardPage({ setActiveTab }) {
       </div>
 
       {/* Hero Spendable Budget Gauge */}
-      <div className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden transition-all ${
+      <div 
+        data-tour="daily-limit"
+        className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden transition-all ${
         isOverspent
           ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-700 dark:from-red-950 dark:via-rose-900 dark:to-slate-900 border border-red-500/30'
           : 'bg-gradient-to-br from-green-600 via-emerald-600 to-teal-700 dark:from-emerald-950 dark:via-teal-900 dark:to-slate-900 border border-emerald-500/30'
@@ -75,16 +79,62 @@ export function DashboardPage({ setActiveTab }) {
             <p className="text-xs sm:text-sm opacity-80">
               {t('daily_limit')}: <strong>₱{Number(dailyBudget).toLocaleString()}</strong> · {t('spent_today')}: <strong>₱{Number(spentToday).toLocaleString()}</strong>
             </p>
+
+            {/* Quick-Action Pills directly in Hero Card */}
+            <div data-tour="quick-actions" className="flex flex-wrap items-center gap-2.5 mt-4 pt-3 border-t border-white/15">
+              <button
+                onClick={openExpenseModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-emerald-900 font-bold rounded-xl text-xs shadow-md hover:bg-emerald-50 active:scale-95 transition cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <span>{language === 'tl' ? '+ Magtala ng Gastos' : '+ Log Expense'}</span>
+              </button>
+
+              <button
+                data-tour="reconcile-cash"
+                onClick={() => setIsReconcileOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/30 hover:bg-emerald-500/45 text-white font-bold rounded-xl text-xs backdrop-blur-md border border-emerald-300/30 active:scale-95 transition cursor-pointer"
+                title={language === 'tl' ? 'I-update ang badyet sa totoong pera mo sa kamay' : 'Sync budget to actual cash in hand'}
+              >
+                <Wallet className="w-3.5 h-3.5 text-emerald-200 flex-shrink-0" />
+                <span>{language === 'tl' ? '💵 I-ayon sa Pera' : '💵 Update Cash'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('obligations')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white font-semibold rounded-xl text-xs backdrop-blur-md transition cursor-pointer"
+              >
+                <CreditCard className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{language === 'tl' ? 'Bayaran ang Bills' : 'Pay Due Bills'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('ai')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-black/25 hover:bg-black/35 active:scale-95 text-white font-medium rounded-xl text-xs backdrop-blur-md transition cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" />
+                <span>{isOverspent ? (language === 'tl' ? 'Plano sa Pagbawi' : 'Recovery Plan') : (language === 'tl' ? 'Kumonsulta sa AI' : 'Ask AI Copilot')}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="bg-white/10 dark:bg-slate-950/40 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-white/20 dark:border-slate-800 flex flex-col gap-2 min-w-[200px]">
+          <div data-tour="active-cycle" className="bg-white/10 dark:bg-slate-950/40 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-white/20 dark:border-slate-800 flex flex-col gap-2 min-w-[260px]">
             <div className="flex justify-between items-center text-xs">
               <span className="opacity-80">{t('next_payday_in')}</span>
               <span className="font-bold">{t('days_remaining', { days: d.days_until_payday || 0 })}</span>
             </div>
             <div className="flex justify-between items-center text-xs">
               <span className="opacity-80">{t('total_spendable_rem')}</span>
-              <span className="font-bold">₱{Number(d.spendable_remaining || 0).toLocaleString()}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold">₱{Number(d.spendable_remaining || 0).toLocaleString()}</span>
+                <button
+                  onClick={() => setIsReconcileOpen(true)}
+                  className="p-1 hover:bg-white/20 rounded-md transition cursor-pointer text-white/90 hover:text-white"
+                  title={language === 'tl' ? 'I-edit / I-ayon sa totoong pera' : 'Edit / Reconcile with actual cash'}
+                >
+                  <Edit3 className="w-3 h-3" />
+                </button>
+              </div>
             </div>
             <div className="w-full bg-white/20 dark:bg-slate-800 rounded-full h-2 mt-2">
               <div
@@ -97,6 +147,34 @@ export function DashboardPage({ setActiveTab }) {
           </div>
         </div>
       </div>
+
+      {/* Overbudget Recovery Banner */}
+      {isOverspent && (
+        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-rose-600 text-white rounded-xl flex-shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wider">
+                {language === 'tl' ? 'Lampas sa Pang-Araw-Araw na Limit' : 'Over Daily Spendable Limit'}
+              </p>
+              <p className="text-xs text-rose-700 dark:text-rose-300">
+                {language === 'tl'
+                  ? `Lampas ka ng ₱${Math.abs(remainingToday).toLocaleString('en-PH', { minimumFractionDigits: 2 })} ngayong araw. Bawasan ang luho sa natitirang ${d.days_until_payday || 0} araw bago sumahod.`
+                  : `You are over by ₱${Math.abs(remainingToday).toLocaleString('en-PH', { minimumFractionDigits: 2 })} today. Trim non-essentials across the remaining ${d.days_until_payday || 0} days to recover.`}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setActiveTab('ai')}
+            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 flex-shrink-0 cursor-pointer self-start sm:self-center"
+          >
+            <Bot className="w-3.5 h-3.5" />
+            <span>{language === 'tl' ? 'Kausapin ang AI Copilot' : 'Get AI Recovery Plan'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Proactive AI Insight Banner */}
       {proactiveAlerts.length > 0 && (
@@ -166,7 +244,7 @@ export function DashboardPage({ setActiveTab }) {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+        <div data-tour="runway-savings" className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
           <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400">
             <TrendingUp className="w-6 h-6" />
           </div>
@@ -183,7 +261,7 @@ export function DashboardPage({ setActiveTab }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Upcoming Bills */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm">
+        <div data-tour="upcoming-bills" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-50 font-['Plus_Jakarta_Sans']">
               {t('upcoming_bills_title')}
@@ -284,6 +362,16 @@ export function DashboardPage({ setActiveTab }) {
         </div>
 
       </div>
+
+      {/* Cash-on-Hand Reconcile Modal */}
+      <ReconcileModal
+        isOpen={isReconcileOpen}
+        onClose={() => setIsReconcileOpen(false)}
+        currentSpendable={d.spendable_remaining || 0}
+        daysUntilPayday={d.days_until_payday || 1}
+        dailyBudget={d.daily_budget || 0}
+        onSuccess={() => loadDashboard()}
+      />
 
     </div>
   );

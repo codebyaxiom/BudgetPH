@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, Download, CheckCircle2, User, Calendar } from 'lucide-react';
+import { Settings as SettingsIcon, Download, CheckCircle2, User, Calendar, HelpCircle } from 'lucide-react';
 import * as api from '../services/api';
 import { useBudgetStore } from '../stores/useBudgetStore';
 import { useLanguageStore } from '../stores/useLanguageStore';
+import { useTourStore } from '../stores/useTourStore';
 
 export function SettingsPage({ setActiveTab }) {
   const { loadDashboard, openOnboarding } = useBudgetStore();
   const { language, setLanguage, t } = useLanguageStore();
+  const { replayTour } = useTourStore();
   const isTL = language === 'tl';
 
   const [data, setData] = useState(null);
@@ -120,6 +122,32 @@ export function SettingsPage({ setActiveTab }) {
             <span>Tagalog / Filipino</span>
           </button>
         </div>
+      </div>
+
+      {/* System Walkthrough Tour Card */}
+      <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-base font-bold text-emerald-950 dark:text-emerald-200 font-['Plus_Jakarta_Sans'] flex items-center gap-2">
+            <HelpCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            <span>{isTL ? 'Gabay sa Paggamit ng System (Interactive Tour)' : 'System Walkthrough Tour'}</span>
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xl">
+            {isTL 
+              ? 'Ulitin ang 6-hakbang na spotlight walkthrough upang makita kung paano gumagana ang sahod cut-off, proteksyon sa overspending, at singil generator.'
+              : 'Replay the 6-step interactive spotlight tour to see how payroll cut-offs, anti-overspending shields, and utang singil work.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (setActiveTab) setActiveTab('dashboard');
+            replayTour();
+          }}
+          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-md transition cursor-pointer flex items-center gap-2 flex-shrink-0"
+        >
+          <HelpCircle className="w-4 h-4" />
+          <span>{isTL ? 'Simulan ang Gabay' : 'Start Tour'}</span>
+        </button>
       </div>
 
       {/* Profile Form */}

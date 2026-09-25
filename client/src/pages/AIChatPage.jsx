@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { 
-  Bot, Send, Trash2, User, Sparkles, Cpu, Zap, 
-  ArrowRight, CheckCircle2, Wallet, CalendarDays, Receipt, ShieldCheck, ChevronRight,
-  Copy, Check, ThumbsUp, ThumbsDown, MessageSquare, Camera, Paperclip, X, Image as ImageIcon,
-  Square, Pencil, RotateCcw
+  Send, User, Sparkles, Cpu, Zap, 
+  ArrowRight, CheckCircle2,
+  Copy, Check, ThumbsUp, ThumbsDown, Camera, Paperclip, X,
+  Square, Pencil, RotateCcw, Plus, Trash2
 } from 'lucide-react';
 import * as api from '../services/api';
 import { useBudgetStore } from '../stores/useBudgetStore';
@@ -130,11 +130,6 @@ export function AIChatPage({ setActiveTab }) {
   const user = dashboardData?.user;
   const isProfileIncomplete = !user || Number(user?.profile_completed || 0) === 0 || !dashboardData?.active_cycle;
   const shouldShowSetupCard = isProfileIncomplete || forceShowSetupCard;
-
-  const remainingToday = dashboardData?.remaining_today ?? dashboardData?.metrics?.remaining_today ?? 0;
-  const daysUntilPayday = dashboardData?.days_until_payday ?? dashboardData?.metrics?.days_until_payday ?? 0;
-  const upcomingBills = dashboardData?.upcoming_bills || dashboardData?.obligations || [];
-  const unpaidBillsCount = upcomingBills.filter(o => !o.is_paid).length;
   const userName = user?.name || 'Ka-Budget';
 
   const handleModeChange = (mode) => {
@@ -200,56 +195,56 @@ export function AIChatPage({ setActiveTab }) {
       case 'wants':
         return {
           message: isTL
-            ? `Kumusta, ${userName}! Dito sa **Wants & Wishlist Delay Buffer**, pwede mong i-lista ang mga gusto mong bilhin para maiwasan ang impulse spending. Sa bawat sahod, susuriin ko kung safe nang bilhin nang hindi nasisira ang iyong daily allowance!\n\n<!-- CHOICES: ["Gusto ko sanang bilhin ang sapatos ₱2,500 pero ipon muna", "Anong wants ang pwede kong bilhin ngayong sahod?", "Plano kong bumili ng mechanical keyboard ₱2,200"] -->`
-            : `Hello, ${userName}! Welcome to the **Wants & Wishlist Delay Buffer**. Save non-essential items here to curb impulse buying. On payday, ask me to evaluate which ones you can safely afford!\n\n<!-- CHOICES: ["Add to wishlist: Shoes ₱2,500 (save for later)", "What wants can I afford this payday?", "Considering buying a keyboard ₱2,200"] -->`,
+            ? `Kumusta, ${userName}! Dito sa **Wants & Wishlist Delay Buffer**, pwede nating suriin kung alin sa mga gusto mong bilhin ang safe nang bilhin nang hindi nasisira ang iyong daily allowance!\n\n<!-- CHOICES: ["Aling items sa wishlist ang safe nang bilhin?", "I-evaluate kung afford ko ang sapatos ₱2,500", "Paano iwasan ang impulse buying ngayong cutoff?"] -->`
+            : `Hello, ${userName}! Welcome to the **Wants & Wishlist Delay Buffer**. Let's evaluate which wishlist items you can safely afford without breaking your daily spending limit!\n\n<!-- CHOICES: ["Which wishlist items can I safely afford?", "Evaluate if I can afford Shoes ₱2,500", "How can I curb impulse spending this cycle?"] -->`,
           choices: isTL
-            ? ['Gusto ko sanang bilhin ang sapatos ₱2,500 pero ipon muna', 'Anong wants ang pwede kong bilhin ngayong sahod?', 'Plano kong bumili ng mechanical keyboard ₱2,200']
-            : ['Add to wishlist: Shoes ₱2,500 (save for later)', 'What wants can I afford this payday?', 'Considering buying a keyboard ₱2,200']
+            ? ['🛍️ Aling items sa wishlist ang safe nang bilhin?', '⚖️ I-evaluate kung afford ko ang sapatos ₱2,500', '💡 Paano iwasan ang impulse buying ngayong cutoff?']
+            : ['🛍️ Which wishlist items can I safely afford?', '⚖️ Evaluate if I can afford Shoes ₱2,500', '💡 How can I curb impulse spending this cycle?']
         };
       case 'obligations':
         return {
           message: isTL
-            ? `Kumusta, ${userName}! Dito sa **Bills & Obligations Copilot**, tulungan kitang subaybayan ang kuryente, tubig, internet, at mga utang o loans para hindi ma-late sa due date!\n\n<!-- CHOICES: ["Nabayaran ko na ang Meralco ₱2,400", "Dumating ang internet bill ₱1,500 due 25th", "Ilista ang mga parating na bayarin"] -->`
-            : `Hello, ${userName}! Welcome to **Bills & Obligations**. I will help track your utilities, credit card balances, and due dates!\n\n<!-- CHOICES: ["Paid electricity bill ₱2,400", "Add wifi bill ₱1,500 due 25th", "Show my upcoming bills"] -->`,
+            ? `Kumusta, ${userName}! Dito sa **Bills & Obligations Copilot**, tulungan kitang subaybayan ang kuryente, tubig, internet, at mga utang o loans para hindi ma-late sa due date!\n\n<!-- CHOICES: ["Ilista ang lahat ng hindi pa bayad na bills", "Aling utang o bill ang dapat unahing bayaran?", "Magkano ang kailangan itabi bago mag-due date?"] -->`
+            : `Hello, ${userName}! Welcome to **Bills & Obligations**. I will help you track upcoming utilities, loans, and prioritize what to settle first!\n\n<!-- CHOICES: ["List all my unpaid upcoming bills", "Which debt or bill should I prioritize paying?", "How much should I reserve before the due date?"] -->`,
           choices: isTL
-            ? ['Nabayaran ko na ang Meralco ₱2,400', 'Dumating ang internet bill ₱1,500 due 25th', 'Ilista ang mga parating na bayarin']
-            : ['Paid electricity bill ₱2,400', 'Add wifi bill ₱1,500 due 25th', 'Show my upcoming bills']
+            ? ['⚡ Ilista ang lahat ng hindi pa bayad na bills', '🎯 Aling utang o bill ang dapat unahing bayaran?', '📅 Magkano ang kailangan itabi bago mag-due date?']
+            : ['⚡ List all my unpaid upcoming bills', '🎯 Which debt or bill should I prioritize paying?', '📅 How much should I reserve before the due date?']
         };
       case 'payday':
         return {
           message: isTL
-            ? `Kumusta, ${userName}! Dito sa **Sahod & Payday Copilot**, tulungan kitang i-activate ang iyong sahod cut-off at kalkulahin ang iyong bagong daily budget limit.\n\n<!-- CHOICES: ["Pumasok na sahod ko ₱20,000", "Baguhin ang sahod schedule sa monthly", "Kailan ang susunod kong sahod?"] -->`
-            : `Hello, ${userName}! Welcome to **Sahod & Payday Simulator**. Let's activate your new salary cycle and compute your safe daily budget.\n\n<!-- CHOICES: ["Received my sahod ₱20,000", "Change pay schedule to monthly", "When is my next payday?"] -->`,
+            ? `Kumusta, ${userName}! Dito sa **Sahod & Payday Simulator**, tulungan kitang i-activate ang iyong sahod cut-off at kalkulahin ang iyong bagong daily budget limit.\n\n<!-- CHOICES: ["Kailan ang susunod kong sahod at safe spendable?", "Paano i-distribute ang sahod sa bills at ipon?", "Paano mag-adjust kung ma-delay ang sahod?"] -->`
+            : `Hello, ${userName}! Welcome to **Sahod & Payday Simulator**. Let's plan your pay cycles and compute your safe daily budget limit.\n\n<!-- CHOICES: ["When is my next payday and safe spendable limit?", "How should I allocate my next salary cutoff?", "What strategy should I use if pay is delayed?"] -->`,
           choices: isTL
-            ? ['Pumasok na sahod ko ₱20,000', 'Baguhin ang sahod schedule sa monthly', 'Kailan ang susunod kong sahod?']
-            : ['Received my sahod ₱20,000', 'Change pay schedule to monthly', 'When is my next payday?']
+            ? ['💰 Kailan ang susunod kong sahod at safe spendable?', '📈 Paano i-distribute ang sahod sa bills at ipon?', '🔄 Paano mag-adjust kung ma-delay ang sahod?']
+            : ['💰 When is my next payday and safe spendable limit?', '📈 How should I allocate my next salary cutoff?', '🔄 What strategy should I use if pay is delayed?']
         };
       case 'allowances':
         return {
           message: isTL
-            ? `Kumusta, ${userName}! Dito sa **Family Allowances Copilot**, i-plano natin ang pang-araw-araw na baon ng mga bata at regular na allowance ng pamilya.\n\n<!-- CHOICES: ["Baon ni Grade 2 (₱100/day)", "Weekly pamasahe ni panganay ₱500", "Ipakita ang lahat ng allowances"] -->`
-            : `Hello, ${userName}! Welcome to **Family Allowances & Baon**. Manage daily student lunch money and family dependent allowances here!\n\n<!-- CHOICES: ["Add Grade 2 baon (₱100/day)", "Weekly student transport ₱500", "Show all active allowances"] -->`,
+            ? `Kumusta, ${userName}! Dito sa **Family Allowances Copilot**, i-plano natin ang pang-araw-araw na baon ng mga bata at regular na allowance ng pamilya.\n\n<!-- CHOICES: ["Magkano ang kabuuang baon na kailangan kada linggo?", "May sapat bang budget para sa family allowances?", "Paano i-optimize ang baon ng mga bata?"] -->`
+            : `Hello, ${userName}! Welcome to **Family Allowances & Baon**. Manage student lunch money, dependent allowances, and budget room!\n\n<!-- CHOICES: ["What is my total weekly baon commitment?", "Do I have enough room for dependent allowances?", "How can we optimize student baon expenses?"] -->`,
           choices: isTL
-            ? ['Baon ni Grade 2 (₱100/day)', 'Weekly pamasahe ni panganay ₱500', 'Ipakita ang lahat ng allowances']
-            : ['Add Grade 2 baon (₱100/day)', 'Weekly student transport ₱500', 'Show all active allowances']
+            ? ['🎒 Magkano ang kabuuang baon na kailangan kada linggo?', '👨‍👩‍👧 May sapat bang budget para sa family allowances?', '💡 Paano i-optimize ang baon ng mga bata?']
+            : ['🎒 What is my total weekly baon commitment?', '👨‍👩‍👧 Do I have enough room for dependent allowances?', '💡 How can we optimize student baon expenses?']
         };
       case 'savings':
         return {
           message: isTL
-            ? `Kumusta, ${userName}! Dito sa **Savings & Emergency Fund Copilot**, buuin natin ang iyong safety net at ipon para sa mga pangarap!\n\n<!-- CHOICES: ["Magtabi ng ₱1,000 sa Emergency Fund", "Magkano na ang kabuuang ipon ko?", "Mag-set ng bagong savings target"] -->`
-            : `Hello, ${userName}! Welcome to **Savings & Goals**. Let's build your Emergency Fund and reach your financial safety goals!\n\n<!-- CHOICES: ["Save ₱1,000 to Emergency Fund", "What is my total savings balance?", "Create a new savings goal"] -->`,
+            ? `Kumusta, ${userName}! Dito sa **Savings & Emergency Fund Copilot**, buuin natin ang iyong safety net at ipon para sa mga pangarap!\n\n<!-- CHOICES: ["Ilang buwan na ang aking Emergency Fund?", "Kaya ko bang mag-save ng ₱2,000 ngayong cutoff?", "Safe ba akong magtabi sa savings ngayon?"] -->`
+            : `Hello, ${userName}! Welcome to **Savings & Goals**. Let's build your Emergency Fund and reach your financial milestones!\n\n<!-- CHOICES: ["How many months of Emergency Fund do I have?", "Can I safely deposit ₱2,000 to savings this cutoff?", "Is my cash flow ready for a savings deposit?"] -->`,
           choices: isTL
-            ? ['Magtabi ng ₱1,000 sa Emergency Fund', 'Magkano na ang kabuuang ipon ko?', 'Mag-set ng bagong savings target']
-            : ['Save ₱1,000 to Emergency Fund', 'What is my total savings balance?', 'Create a new savings goal']
+            ? ['🏦 Ilang buwan na ang aking Emergency Fund?', '🎯 Kaya ko bang mag-save ng ₱2,000 ngayong cutoff?', '🛡️ Safe ba akong magtabi sa savings ngayon?']
+            : ['🏦 How many months of Emergency Fund do I have?', '🎯 Can I safely deposit ₱2,000 to savings this cutoff?', '🛡️ Is my cash flow ready for a savings deposit?']
         };
       default:
         return {
           message: isTL
-            ? `Kumusta, ${userName}! Ako ang iyong **All-in-One AI Financial Co-pilot**. Sabihin mo lang ang anumang updates sa sahod, gastusin, o bayarin!\n\n<!-- CHOICES: ["Pumasok na sahod ko ₱20,000", "Kumain sa Jollibee ₱250 need", "Magkano safe spendable ko today?", "Anong bills ang due soon?"] -->`
-            : `Hello, ${userName}! I'm your **All-in-One AI Financial Co-pilot**. Tell me anytime you get paid, spend on something, or have upcoming bills!\n\n<!-- CHOICES: ["Received my sahod ₱20,000", "Lunch at Jollibee ₱250 need", "What is my safe spendable today?", "What bills are due soon?"] -->`,
+            ? `Kumusta, ${userName}! Ako ang iyong **All-in-One AI Financial Co-pilot**. Narito ako para suriin ang iyong badyet, magbigay ng financial coaching, at mag-scan ng mga resibo!\n\n<!-- CHOICES: ["Bakit ako overbudget at paano babawi?", "May extra ba ako pambili sa Wishlist?", "Sino pa ang may utang sa akin?", "Paano ang tamang diskarte sa bills?"] -->`
+            : `Hello, ${userName}! I'm your **All-in-One AI Financial Co-pilot**. I can analyze your spending pace, audit collectibles, and scan bills & receipts!\n\n<!-- CHOICES: ["Why am I overbudget and how to recover?", "Can I safely afford items on my Wishlist?", "Who still owes me money in my ledger?", "What is my best strategy for upcoming bills?"] -->`,
           choices: isTL
-            ? ['Pumasok na sahod ko ₱20,000', 'Kumain sa Jollibee ₱250 need', 'Magkano safe spendable ko today?', 'Anong bills ang due soon?']
-            : ['Received my sahod ₱20,000', 'Lunch at Jollibee ₱250 need', 'What is my safe spendable today?', 'What bills are due soon?']
+            ? ['📊 Bakit ako overbudget at paano babawi?', '🛍️ May extra ba ako pambili sa Wishlist?', '🔍 Sino pa ang may utang sa akin?', '⚡ Paano ang tamang diskarte sa bills?']
+            : ['📊 Why am I overbudget and how to recover?', '🛍️ Can I safely afford items on my Wishlist?', '🔍 Who still owes me money in my ledger?', '⚡ What is my best strategy for upcoming bills?']
         };
     }
   };
@@ -482,16 +477,20 @@ export function AIChatPage({ setActiveTab }) {
     await loadDashboard();
   };
 
-  const handleClear = async () => {
-    const activeChObj = CHANNELS.find(c => c.id === activeChannel);
-    const chLabel = isTL ? activeChObj?.labelTl : activeChObj?.labelEn;
-    const confirmMsg = isTL
-      ? `Burahin ang conversation history para sa "${chLabel}"?`
-      : `Clear conversation history for "${chLabel}"?`;
+  const handleNewChat = async () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsThinking(false);
+    setInput('');
+    setAttachedImage(null);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
 
-    if (!confirm(confirmMsg)) return;
-
-    await api.clearAIHistory(activeChannel);
     const welcome = getChannelWelcome(activeChannel);
     setMessages([
       {
@@ -501,7 +500,15 @@ export function AIChatPage({ setActiveTab }) {
         model: 'BudgetPH Assistant'
       }
     ]);
+
+    // Persist clean slate to server so switching topics or refreshing doesn't resurrect old chats
+    try {
+      await api.clearAIHistory(activeChannel);
+    } catch (err) {
+      console.error('Failed to reset channel history on server:', err);
+    }
   };
+
 
   const welcomeData = getChannelWelcome(activeChannel);
 
@@ -560,9 +567,10 @@ export function AIChatPage({ setActiveTab }) {
           </div>
         </div>
 
-        {/* Right Quick Metrics & Actions */}
+        {/* Right Quick Actions: Setup, [+ New Chat], and [Clear Thread] */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <button
+            type="button"
             onClick={() => setForceShowSetupCard(prev => !prev)}
             className={`px-2.5 py-1 sm:px-3 sm:py-1 rounded-xl text-[11px] sm:text-xs font-black shadow-xs transition flex items-center gap-1 cursor-pointer whitespace-nowrap ${
               isProfileIncomplete
@@ -576,43 +584,17 @@ export function AIChatPage({ setActiveTab }) {
             <span>{isProfileIncomplete ? (isTL ? 'I-setup ang Badyet' : 'Setup Budget') : (isTL ? '4-Step Setup' : '4-Step Setup')}</span>
           </button>
 
-          {/* Desktop-only quick metric pills */}
-          {!isProfileIncomplete && (
-            <button
-              onClick={() => setActiveTab && setActiveTab('daily')}
-              title="Click to open Daily Spending Log"
-              className="hidden md:flex px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 text-xs font-bold transition items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>₱{Number(remainingToday).toLocaleString()} Today</span>
-            </button>
-          )}
-
+          {/* New Chat Button */}
           <button
-            onClick={() => setActiveTab && setActiveTab('payday')}
-            title="Click to open Payday Simulator"
-            className="hidden md:flex px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-blue-50 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 text-xs font-bold transition items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            type="button"
+            onClick={handleNewChat}
+            title={isTL ? 'Magsimula ng bagong usapan' : 'Start a fresh conversation thread'}
+            className="px-2.5 py-1 sm:px-3 sm:py-1 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs active:scale-95"
           >
-            <CalendarDays className="w-3 h-3 text-blue-500" />
-            <span>{daysUntilPayday}d Payday</span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>{isTL ? 'Bagong Chat' : 'New Chat'}</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab && setActiveTab('obligations')}
-            title="Click to open Bills & Obligations"
-            className="hidden lg:flex px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-amber-50 dark:hover:bg-amber-950/60 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 text-xs font-bold transition items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Receipt className="w-3 h-3 text-amber-500" />
-            <span>{unpaidBillsCount} Bills</span>
-          </button>
-
-          <button
-            onClick={handleClear}
-            title={isTL ? 'Burahin ang conversation para sa channel na ito' : 'Clear channel conversation'}
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer flex-shrink-0"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -641,9 +623,44 @@ export function AIChatPage({ setActiveTab }) {
       </div>
 
       {/* 3. Messages Stream */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 select-text">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 select-text">
+        <div className="max-w-3xl mx-auto w-full space-y-4">
 
-        {messages.map((m, idx) => {
+          {/* Hero Welcome & Quick Strategy Cards (rendered when conversation is fresh) */}
+          {messages.length === 1 && messages[0].role === 'assistant' && (
+            <div className="my-3 sm:my-6 p-5 sm:p-6 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm text-center animate-in fade-in zoom-in-95 duration-200 backdrop-blur-sm">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center text-xl font-black shadow-lg shadow-emerald-500/20 mx-auto mb-3">
+                🤖
+              </div>
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-['Plus_Jakarta_Sans']">
+                {isTL ? `Kumusta, ${userName}! 👋` : `Hello, ${userName}! 👋`}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
+                {isTL
+                  ? 'Ako ang iyong AI Financial Co-pilot. Pumili ng isa sa mga strategic inquiries sa ibaba o mag-type / mag-upload ng resibo:'
+                  : 'I am your AI Financial Co-pilot. Choose a strategic inquiry below or ask anything about your budget:'}
+              </p>
+
+              {/* 4 Interactive Starter Prompt Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-5 text-left">
+                {welcomeData.choices.slice(0, 4).map((choice, cIdx) => (
+                  <button
+                    key={cIdx}
+                    type="button"
+                    onClick={() => handleSend(choice)}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-emerald-400/70 dark:hover:border-emerald-600/70 shadow-2xs hover:shadow-sm hover:scale-[1.01] active:scale-98 transition flex items-center justify-between gap-3 text-left cursor-pointer group"
+                  >
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 leading-snug">
+                      {choice}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition flex-shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((m, idx) => {
           const isUser = m.role === 'user';
           const isGroq = m.engine === 'groq';
           const content = cleanMessageText(m.message);
@@ -1160,29 +1177,33 @@ export function AIChatPage({ setActiveTab }) {
 
           <div ref={messagesEndRef} />
         </div>
+      </div>
 
-      {/* 4. Quick Suggestion Chips (Contextual per active channel) */}
-      <div className="px-4 py-2 bg-white/40 dark:bg-slate-900/40 border-t border-slate-200/60 dark:border-slate-800/40 flex items-center gap-2 overflow-x-auto select-none flex-shrink-0">
-        <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1 flex-shrink-0">
-          <Sparkles className="w-3 h-3 text-emerald-500" />
-          <span>{isTL ? 'Mungkahi:' : 'Suggestions:'}</span>
-        </span>
-        {welcomeData.choices.map((sug, sIdx) => (
-          <button
-            key={sIdx}
-            type="button"
-            onClick={() => handleSend(sug)}
-            className="px-3 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700/80 rounded-xl text-[11px] font-medium text-slate-700 dark:text-slate-300 transition whitespace-nowrap cursor-pointer shadow-2xs hover:scale-[1.02] active:scale-95"
-          >
-            {sug}
-          </button>
-        ))}
+      {/* 4. Quick Suggestion Chips (Contextual per active channel, scrollbar hidden) */}
+      <div className="px-3 sm:px-4 py-2 bg-white/40 dark:bg-slate-900/40 border-t border-slate-200/60 dark:border-slate-800/40 flex-shrink-0">
+        <div className="max-w-3xl mx-auto flex items-center gap-2 overflow-x-auto select-none no-scrollbar [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1 flex-shrink-0">
+            <Sparkles className="w-3 h-3 text-emerald-500" />
+            <span>{isTL ? 'Mungkahi:' : 'Suggestions:'}</span>
+          </span>
+          {welcomeData.choices.map((sug, sIdx) => (
+            <button
+              key={sIdx}
+              type="button"
+              onClick={() => handleSend(sug)}
+              className="px-3 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700/80 rounded-xl text-[11px] font-medium text-slate-700 dark:text-slate-300 transition whitespace-nowrap cursor-pointer shadow-2xs hover:scale-[1.02] active:scale-95 flex-shrink-0"
+            >
+              {sug}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 5. Modern Floating Auto-Expanding Chat Box (ChatGPT / Gemini / Antigravity Style) */}
       <div className="p-3 sm:p-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800/80 flex-shrink-0">
         <div className="max-w-3xl mx-auto">
           <form
+            data-tour="ai-advisor-chat"
             onSubmit={(e) => {
               e.preventDefault();
               handleSend();

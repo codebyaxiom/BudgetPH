@@ -2,10 +2,14 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import apiRoutes from './routes/api.js';
+import { generalApiLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
 
 const app = express();
+
+// Trust reverse proxies (Vercel, Cloudflare, Nginx) so client IP is read accurately
+app.set('trust proxy', 1);
 
 app.use(cors({
   origin: '*',
@@ -25,7 +29,8 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
 
-// Mount API routes
+// Mount API routes with global rate limiting
+app.use('/api', generalApiLimiter);
 app.use('/api', apiRoutes);
 
 // Global Error Handler

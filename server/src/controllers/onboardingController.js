@@ -3,7 +3,7 @@ import { getUserFinancialSnapshot } from '../utils/calculator.js';
 
 export async function getOnboardingStatus(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const [users] = await pool.query('SELECT * FROM users WHERE id = ?', [userId]);
     const user = users[0] || null;
 
@@ -41,7 +41,7 @@ export async function getOnboardingStatus(req, res) {
 export async function completeFastTrackOnboarding(req, res) {
   const connection = await pool.getConnection();
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const name = req.body.name || 'Ka-Budget';
     const income_amount = req.body.income_amount || req.body.incomeAmount;
     const frequency = req.body.frequency || 'semi-monthly';

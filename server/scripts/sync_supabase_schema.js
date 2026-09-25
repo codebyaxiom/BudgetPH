@@ -242,6 +242,36 @@ async function syncSchema() {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified SMALLINT DEFAULT 0;
+
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(150) NOT NULL,
+      password_hash VARCHAR(255) NOT NULL,
+      civil_status VARCHAR(20) DEFAULT 'single',
+      otp_code VARCHAR(10) NOT NULL,
+      verification_token VARCHAR(64) NOT NULL UNIQUE,
+      expires_at TIMESTAMP NOT NULL,
+      used SMALLINT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_verif_token ON email_verifications(verification_token);
+    CREATE INDEX IF NOT EXISTS idx_email_verif_email ON email_verifications(email);
+
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id SERIAL PRIMARY KEY,
+      user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email VARCHAR(150) NOT NULL,
+      otp_code VARCHAR(10) NOT NULL,
+      reset_token VARCHAR(64) NOT NULL UNIQUE,
+      expires_at TIMESTAMP NOT NULL,
+      used SMALLINT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_password_resets_token ON password_resets(reset_token);
+    CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email);
+
     CREATE TABLE IF NOT EXISTS settings (
       user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       setting_key VARCHAR(100) NOT NULL,

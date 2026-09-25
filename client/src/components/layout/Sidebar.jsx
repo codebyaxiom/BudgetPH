@@ -1,22 +1,18 @@
 import React from 'react';
-import { LayoutDashboard, CalendarDays, Calendar, Receipt, Wallet, Users, Bot, TrendingUp, ShieldCheck, ShoppingBag, Settings, PanelLeftClose, Sparkles, Scale } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, Calendar, Receipt, Wallet, Users, Bot, TrendingUp, ShieldCheck, ShoppingBag, Settings, PanelLeftClose, Sparkles, Scale, LogIn, LogOut, ArrowLeft } from 'lucide-react';
 import { useBudgetStore } from '../../stores/useBudgetStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
+import { useAuthStore } from '../../stores/useAuthStore';
 
 export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) {
   const { dashboardData } = useBudgetStore();
   const { t } = useLanguageStore();
-  const user = dashboardData?.user;
+  const { user: authUser, isAuthenticated, isGuestMode, exitGuestMode, openLoginModal, logout } = useAuthStore();
+  const currentUser = authUser || dashboardData?.user;
 
   const navGroups = [
     {
-      title: 'AI Command Center',
-      items: [
-        { id: 'ai', label: t('ai_advisor'), icon: Bot, isAI: true },
-      ]
-    },
-    {
-      title: 'Overview & Visuals',
+      title: 'Overview & Daily Ops',
       items: [
         { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
         { id: 'daily', label: t('daily'), icon: Wallet },
@@ -25,7 +21,7 @@ export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, 
       ]
     },
     {
-      title: 'Planning & Budgets',
+      title: 'Planning & Commitments',
       items: [
         { id: 'payday', label: t('payday'), icon: CalendarDays },
         { id: 'obligations', label: t('obligations'), icon: Receipt },
@@ -33,6 +29,12 @@ export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, 
         { id: 'allowances', label: t('allowances'), icon: Users },
         { id: 'wishlist', label: t('wishlist'), icon: ShoppingBag },
         { id: 'savings', label: t('savings'), icon: ShieldCheck },
+      ]
+    },
+    {
+      title: 'AI Intelligence & Tools',
+      items: [
+        { id: 'ai', label: t('ai_advisor'), icon: Bot, isAI: true },
       ]
     },
     {
@@ -44,7 +46,7 @@ export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, 
   ];
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 select-none overflow-x-hidden overflow-y-hidden">
+    <div data-tour="sidebar-nav" className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 select-none overflow-x-hidden overflow-y-hidden">
       
       {/* Brand Header */}
       <div className={`h-16 flex items-center border-b border-slate-100 dark:border-slate-800 flex-shrink-0 ${
@@ -101,6 +103,7 @@ export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, 
                 return (
                   <div key={item.id} className="relative group">
                     <button
+                      data-tour={`sidebar-${item.id}`}
                       onClick={() => {
                         setActiveTab(item.id);
                         if (setIsMobileOpen) setIsMobileOpen(false);
@@ -146,23 +149,94 @@ export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, 
 
       {/* Footer Profile area */}
       <div className="p-2 border-t border-slate-100 dark:border-slate-800 flex-shrink-0">
-        <div className={`flex items-center gap-2.5 p-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 ${
-          isCollapsed ? 'justify-center' : ''
-        }`}>
-          <div className="w-7 h-7 rounded-full bg-green-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0 shadow-sm">
-            {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-          </div>
-          {!isCollapsed && (
-            <div className="truncate flex-1">
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate leading-tight">
-                {user?.name || 'User'}
-              </p>
-              <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
-              </span>
+        {isAuthenticated ? (
+          <div className={`flex items-center gap-2.5 p-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 ${
+            isCollapsed ? 'justify-center' : ''
+          }`}>
+            <div className="w-7 h-7 rounded-full bg-emerald-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0 shadow-xs">
+              {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
             </div>
-          )}
-        </div>
+            {!isCollapsed && (
+              <div className="truncate flex-1 min-w-0">
+                <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate leading-tight">
+                  {currentUser?.name || 'User'}
+                </p>
+                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> {t('auth_status_logged_in')}
+                </span>
+              </div>
+            )}
+            {!isCollapsed && (
+              <button
+                onClick={logout}
+                title={t('auth_nav_logout')}
+                className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        ) : isGuestMode ? (
+          isCollapsed ? (
+            <div className="flex flex-col gap-1.5 items-center">
+              <button
+                onClick={exitGuestMode}
+                title={t('auth_back_to_login')}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-slate-500" />
+              </button>
+              <button
+                onClick={openLoginModal}
+                title={t('auth_nav_login')}
+                className="w-8 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+              >
+                <LogIn className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] uppercase font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  {t('auth_guest_badge')}
+                </span>
+              </div>
+              <button
+                onClick={exitGuestMode}
+                className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 text-xs font-bold transition-all cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
+                {t('auth_back_to_login')}
+              </button>
+              <button
+                onClick={openLoginModal}
+                className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer shadow-xs"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                {t('auth_nav_login')}
+              </button>
+            </div>
+          )
+        ) : (
+          isCollapsed ? (
+            <button
+              onClick={openLoginModal}
+              title={t('auth_nav_login')}
+              className="w-8 h-8 mx-auto rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center hover:bg-emerald-100 dark:hover:bg-emerald-900 transition-colors cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              onClick={openLoginModal}
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              {t('auth_nav_signup')}
+            </button>
+          )
+        )}
       </div>
 
     </div>

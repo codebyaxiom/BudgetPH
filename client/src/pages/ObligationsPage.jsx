@@ -25,7 +25,7 @@ const MONTH_NAMES = {
   tl: ['Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo', 'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre']
 };
 
-export function ObligationsPage() {
+export function ObligationsPage({ setActiveTab }) {
   const { loadDashboard } = useBudgetStore();
   const { language, t } = useLanguageStore();
   const isTL = language === 'tl';
@@ -217,13 +217,24 @@ export function ObligationsPage() {
           </p>
         </div>
 
-        <button
-          onClick={handleOpenAdd}
-          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-md transition flex items-center gap-2 cursor-pointer self-start sm:self-auto hover:scale-[1.02] active:scale-95"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isTL ? 'Magdagdag ng Bayarin / Utang' : 'Add Obligation / Debt'}</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <button
+            onClick={() => setActiveTab && setActiveTab('ai')}
+            className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-2xl font-semibold text-xs border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+            title={isTL ? 'Kausapin ang AI tungkol sa diskarte sa pagbabayad ng utang' : 'Consult AI about debt snowball / avalanche strategy'}
+          >
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>{isTL ? 'Diskarte sa Utang (AI)' : 'Debt Strategy (AI)'}</span>
+          </button>
+
+          <button
+            onClick={handleOpenAdd}
+            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-md transition flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isTL ? 'Magdagdag ng Bayarin / Utang' : 'Add Obligation / Debt'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Overdue Urgent Alert Banner */}

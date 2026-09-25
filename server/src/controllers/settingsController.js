@@ -2,7 +2,7 @@ import pool from '../config/db.js';
 
 export async function getSettings(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const [userRows] = await pool.query('SELECT id, name, email, civil_status, profile_completed FROM users WHERE id = ?', [userId]);
     const [incomeRows] = await pool.query('SELECT * FROM income_sources WHERE user_id = ?', [userId]);
     const [settingsRows] = await pool.query('SELECT setting_key, setting_value FROM settings WHERE user_id = ?', [userId]);
@@ -23,7 +23,7 @@ export async function getSettings(req, res) {
 
 export async function updateProfile(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { name, email, civil_status, salary_amount, pay_schedule = '15_30' } = req.body;
 
     if (name) {
@@ -54,7 +54,7 @@ export async function updateProfile(req, res) {
 
 export async function exportData(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const [users] = await pool.query('SELECT * FROM users WHERE id = ?', [userId]);
     const [expenses] = await pool.query('SELECT * FROM expenses WHERE user_id = ?', [userId]);
     const [obligations] = await pool.query('SELECT * FROM obligations WHERE user_id = ?', [userId]);
@@ -82,7 +82,7 @@ export async function exportData(req, res) {
 export async function resetUserData(req, res) {
   const connection = await pool.getConnection();
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     await connection.beginTransaction();
 
     // Delete user-scoped records across all tables (isolated to userId)

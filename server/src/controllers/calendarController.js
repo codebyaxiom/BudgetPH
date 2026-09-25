@@ -2,7 +2,7 @@ import pool from '../config/db.js';
 
 export async function getMonthCalendarData(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { month } = req.query; // format: 'YYYY-MM', defaults to current month
 
     const today = new Date();

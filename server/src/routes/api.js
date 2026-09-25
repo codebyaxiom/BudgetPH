@@ -12,8 +12,26 @@ import * as calendar from '../controllers/calendarController.js';
 import * as onboarding from '../controllers/onboardingController.js';
 import * as utang from '../controllers/utangController.js';
 import * as ai from '../controllers/aiController.js';
+import * as auth from '../controllers/authController.js';
+import { authenticateToken, guardDemoWrite } from '../middleware/auth.js';
+import { authRateLimiter, aiRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
+
+// Apply JWT authentication and demo write guard across API routes
+router.use(authenticateToken);
+router.use(guardDemoWrite);
+
+// Authentication (Protected with Fixed-Window Rate Limiting)
+router.post('/auth/register', authRateLimiter, auth.register);
+router.post('/auth/register-request', authRateLimiter, auth.registerRequest);
+router.post('/auth/verify-registration-otp', authRateLimiter, auth.verifyRegistrationOTP);
+router.post('/auth/login', authRateLimiter, auth.login);
+router.get('/auth/me', auth.getMe);
+router.post('/auth/password', authRateLimiter, auth.updatePassword);
+router.post('/auth/forgot-password', authRateLimiter, auth.requestPasswordReset);
+router.post('/auth/verify-reset-otp', authRateLimiter, auth.verifyPasswordResetOTP);
+router.post('/auth/reset-password', authRateLimiter, auth.resetPassword);
 
 // Calendar
 router.get('/calendar', calendar.getMonthCalendarData);
@@ -29,6 +47,7 @@ router.get('/dashboard', dashboard.getDashboard);
 router.get('/payday/setup', payday.getPaydaySetup);
 router.post('/payday/simulate', payday.simulatePayday);
 router.get('/payday/cycles', payday.getPaydayCycles);
+router.post('/payday/reconcile', payday.reconcileBalance);
 
 // Expenses
 router.get('/expenses/daily', expenses.getDailyData);
@@ -82,10 +101,10 @@ router.post('/settings/profile', settings.updateProfile);
 router.get('/settings/export', settings.exportData);
 router.post('/settings/reset-user-data', settings.resetUserData);
 
-// AI Chat & Training Dataset
+// AI Chat & Training Dataset (Protected with Token Bucket Rate Limiting)
 router.get('/ai/history', ai.getHistory);
 router.get('/ai/alerts', ai.getProactiveAlerts);
-router.post('/ai/message', ai.sendMessage);
+router.post('/ai/message', ai.rateLimitAI ? ai.rateLimitAI : aiRateLimiter, ai.sendMessage);
 router.post('/ai/feedback', ai.submitFeedback);
 router.get('/ai/export-training-data', ai.exportTrainingDataset);
 router.delete('/ai/history', ai.clearHistory);

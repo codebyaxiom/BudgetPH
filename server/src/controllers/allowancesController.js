@@ -3,7 +3,7 @@ import { getActivePaydayCycle } from '../utils/calculator.js';
 
 export async function getAllowances(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const [members] = await pool.query('SELECT * FROM family_members WHERE user_id = ? ORDER BY id ASC', [userId]);
     const [allowances] = await pool.query(`
       SELECT a.*, fm.name as member_name, fm.role as member_role
@@ -46,7 +46,7 @@ export async function getAllowances(req, res) {
 
 export async function saveAllowance(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id, family_member_id, amount, period = 'per-payday', notes = '' } = req.body;
 
     if (!family_member_id || !amount) {
@@ -73,7 +73,7 @@ export async function saveAllowance(req, res) {
 
 export async function deleteAllowance(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     await pool.query('DELETE FROM allowances WHERE id = ? AND user_id = ?', [id, userId]);
     res.json({ success: true });
@@ -84,7 +84,7 @@ export async function deleteAllowance(req, res) {
 
 export async function addFamilyMember(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { name, role = 'dependent' } = req.body;
     if (!name) return res.status(400).json({ success: false, error: 'Name required' });
 
@@ -100,7 +100,7 @@ export async function addFamilyMember(req, res) {
 
 export async function updateFamilyMember(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     const { name, role } = req.body;
     if (!name) return res.status(400).json({ success: false, error: 'Name required' });
@@ -117,7 +117,7 @@ export async function updateFamilyMember(req, res) {
 
 export async function deleteFamilyMember(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     await pool.query('DELETE FROM allowances WHERE family_member_id = ? AND user_id = ?', [id, userId]);
     await pool.query('DELETE FROM family_members WHERE id = ? AND user_id = ?', [id, userId]);

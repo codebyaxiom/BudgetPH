@@ -146,7 +146,7 @@ export async function getUserFinancialSnapshot(userId = 1) {
 
 export async function getProactiveAlerts(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const lang = req.query.lang || 'en';
     const snapshot = await getUserFinancialSnapshot(userId);
     const alerts = [];
@@ -213,7 +213,7 @@ export async function getProactiveAlerts(req, res) {
 
 export async function sendMessage(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { message, lang = 'en', mode = 'auto', channel = 'general', image_data, image_type } = req.body;
     if (!message && !image_data) return res.status(400).json({ success: false, error: 'Message or image required' });
 
@@ -256,8 +256,10 @@ export async function sendMessage(req, res) {
     let actionReceipt = null;
 
     if (mode !== 'local' && apiKey) {
+      // Anti-hallucination guard: Cap recent history to the last 4 turns (2 user + 2 assistant)
+      // This preserves immediate conversational context without confusing the LLM with stale balances
       const [recentRows] = await pool.query(
-        'SELECT role, message FROM ai_conversations WHERE user_id = ? AND channel = ? ORDER BY id DESC LIMIT 8',
+        'SELECT role, message FROM ai_conversations WHERE user_id = ? AND channel = ? ORDER BY id DESC LIMIT 4',
         [userId, channel]
       );
       const recentTurns = recentRows.reverse();
@@ -502,30 +504,34 @@ When you execute a tool, warmly confirm the exact details in your response.`;
       // Tier 2 LLM Fallback: Google Gemini API (if GEMINI_API_KEY is configured)
       const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
       if (!aiResponse && geminiKey) {
-        try {
-          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`;
-          const gPayload = {
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${systemPrompt}\n\nUser Message: ${textPrompt}` }]
+        const geminiModels = ['gemini-3.6-flash', 'gemini-flash-latest'];
+        for (const gModel of geminiModels) {
+          try {
+            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`;
+            const gPayload = {
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: `${systemPrompt}\n\nUser Message: ${textPrompt}` }]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.5,
+                maxOutputTokens: 1000
               }
-            ],
-            generationConfig: {
-              temperature: 0.5,
-              maxOutputTokens: 1000
-            }
-          };
+            };
 
-          const gRes = await axios.post(geminiUrl, gPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 20000 });
-          const gText = gRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (gText) {
-            aiResponse = gText;
-            usedEngine = 'gemini';
-            usedModel = 'Google Gemini 3.6 Flash';
+            const gRes = await axios.post(geminiUrl, gPayload, { headers: { 'Content-Type': 'application/json' }, timeout: 15000 });
+            const gText = gRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (gText) {
+              aiResponse = gText;
+              usedEngine = 'gemini';
+              usedModel = `Google Gemini (${gModel})`;
+              break;
+            }
+          } catch (gErr) {
+            console.warn(`Gemini model ${gModel} fallback skipped:`, gErr.message);
           }
-        } catch (gErr) {
-          console.warn('Gemini LLM fallback skipped:', gErr.message);
         }
       }
     }
@@ -815,7 +821,7 @@ When you execute a tool, warmly confirm the exact details in your response.`;
 
 export async function getConversationHistory(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const channel = req.query.channel || 'general';
     const [rows] = await pool.query(
       `SELECT role, message, created_at FROM (
@@ -833,7 +839,7 @@ export async function getConversationHistory(req, res) {
 
 export async function clearConversationHistory(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const channel = req.query.channel;
     if (channel) {
       await pool.query('DELETE FROM ai_conversations WHERE user_id = ? AND channel = ?', [userId, channel]);
@@ -848,7 +854,7 @@ export async function clearConversationHistory(req, res) {
 
 export async function submitFeedback(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { channel = 'general', user_message, ai_response, rating, notes = '' } = req.body;
     if (!user_message || !ai_response || !rating) {
       return res.status(400).json({ success: false, error: 'user_message, ai_response, and rating required' });
@@ -906,5 +912,46 @@ export async function exportTrainingDataset(req, res) {
   }
 }
 
-export const getHistory = getConversationHistory;
-export const clearHistory = clearConversationHistory;
+export async function getHistory(req, res) {
+  try {
+    const userId = req.userId || req.user?.id || 1;
+    const { channel = 'general', limit = 16 } = req.query;
+    const parsedLimit = Math.min(parseInt(limit, 10) || 16, 50);
+    const [rows] = await pool.query(
+      `SELECT id, role, message, created_at 
+       FROM ai_conversations 
+       WHERE user_id = ? AND channel = ? 
+       ORDER BY id DESC 
+       LIMIT ?`,
+      [userId, channel, parsedLimit]
+    );
+
+    res.json({
+      success: true,
+      history: rows.reverse(),
+      channel
+    });
+  } catch (error) {
+    console.error('Error fetching AI history:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+}
+
+export async function clearHistory(req, res) {
+  try {
+    const userId = req.userId || req.user?.id || 1;
+    const { channel = 'general' } = req.query;
+    await pool.query(
+      'DELETE FROM ai_conversations WHERE user_id = ? AND channel = ?',
+      [userId, channel]
+    );
+
+    res.json({
+      success: true,
+      message: `Cleared conversation history for ${channel}`
+    });
+  } catch (error) {
+    console.error('Error clearing AI history:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+}

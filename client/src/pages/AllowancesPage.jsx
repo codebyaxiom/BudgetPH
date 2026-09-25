@@ -156,7 +156,7 @@ export function AllowancesPage() {
       </div>
 
       {/* Overview Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div data-tour="allowances-card" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             {isTL ? 'Nakarehistrong Miyembro' : 'Registered Dependents'}

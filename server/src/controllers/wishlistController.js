@@ -3,7 +3,7 @@ import { getCycleBudgetMetrics } from '../utils/calculator.js';
 
 export async function getWishlist(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const [items] = await pool.query(
       `SELECT * FROM wishlist_items WHERE user_id = ? ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, created_at DESC`,
       [userId]
@@ -46,7 +46,7 @@ export async function getWishlist(req, res) {
 
 export async function addWishlistItem(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { name, estimated_amount, priority = 'medium', notes = '' } = req.body;
     if (!name || !estimated_amount) {
       return res.status(400).json({ success: false, error: 'Name and estimated amount are required' });
@@ -70,7 +70,7 @@ export async function addWishlistItem(req, res) {
 
 export async function markWishlistPurchased(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     const { log_as_expense = true } = req.body;
     const todayStr = new Date().toISOString().split('T')[0];
@@ -111,7 +111,7 @@ export async function markWishlistPurchased(req, res) {
 
 export async function deleteWishlistItem(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const { id } = req.params;
     await pool.query('DELETE FROM wishlist_items WHERE id = ? AND user_id = ?', [id, userId]);
     res.json({ success: true, message: 'Item deleted' });

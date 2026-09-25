@@ -18,7 +18,7 @@ export async function analyzeImageWithGemini(base64DataUrl, userMessage = '', ap
     const mimeType = matches ? matches[1] : 'image/png';
     const base64Data = matches ? matches[2] : base64DataUrl;
 
-    const models = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+    const models = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
     let lastError = null;
 
     for (const mName of models) {

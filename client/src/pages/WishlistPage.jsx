@@ -7,7 +7,7 @@ import * as api from '../services/api';
 import { useBudgetStore } from '../stores/useBudgetStore';
 import { useLanguageStore } from '../stores/useLanguageStore';
 
-export function WishlistPage() {
+export function WishlistPage({ setActiveTab }) {
   const { dashboardData, loadDashboard } = useBudgetStore();
   const { language } = useLanguageStore();
   const isTL = language === 'tl';
@@ -90,8 +90,7 @@ export function WishlistPage() {
     return true;
   });
 
-  const metrics = dashboardData?.metrics || {};
-  const spendableRemaining = metrics.spendable_remaining || 0;
+  const spendableRemaining = dashboardData?.spendable_remaining ?? wishlistData.summary?.current_spendable_remaining ?? 0;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300">
@@ -304,13 +303,21 @@ export function WishlistPage() {
                 </div>
 
                 {!isPurchased && (
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 mt-4">
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 mt-4 space-y-2">
                     <button
                       onClick={() => handleBuy(item)}
                       className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
                       <span>{isTL ? 'Bibilhin Ko Na (I-log sa Gastos)' : 'Buy Now (Log as Expense)'}</span>
+                    </button>
+
+                    <button
+                      onClick={() => setActiveTab && setActiveTab('ai')}
+                      className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-200 dark:border-slate-700/60"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+                      <span>{isTL ? 'Kumonsulta sa AI Advisor' : 'Ask AI Advisor'}</span>
                     </button>
                   </div>
                 )}

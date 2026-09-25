@@ -16,18 +16,35 @@ import { WishlistPage } from './pages/WishlistPage';
 import { AIChatPage } from './pages/AIChatPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { GlobalFeedbackModal } from './components/common/GlobalFeedbackModal';
+import { AuthModal } from './components/auth/AuthModal';
+import { AuthPage } from './pages/AuthPage';
+import { InteractiveGuidedTour } from './components/tour/InteractiveGuidedTour';
 import { useBudgetStore } from './stores/useBudgetStore';
+import { useAuthStore } from './stores/useAuthStore';
+import { useTourStore } from './stores/useTourStore';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('ai');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const { isOnboardingOpen, closeOnboarding, checkOnboardingStatus } = useBudgetStore();
+  const { checkAuth, isAuthenticated, isGuestMode } = useAuthStore();
+  const { checkTourAutoPrompt } = useTourStore();
 
   useEffect(() => {
+    checkAuth();
     checkOnboardingStatus();
-  }, [checkOnboardingStatus]);
+  }, [checkAuth, checkOnboardingStatus]);
+
+  useEffect(() => {
+    if (!isOnboardingOpen && (isAuthenticated || isGuestMode)) {
+      const timer = setTimeout(() => {
+        checkTourAutoPrompt();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isOnboardingOpen, isAuthenticated, isGuestMode, checkTourAutoPrompt]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -39,6 +56,11 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // When not authenticated and hasn't chosen guest mode, render the dedicated Auth Page
+  if (!isAuthenticated && !isGuestMode) {
+    return <AuthPage />;
+  }
 
   const isAIChat = activeTab === 'ai';
 
@@ -63,10 +85,10 @@ export default function App() {
           {activeTab === 'calendar' && <CalendarPage setActiveTab={setActiveTab} />}
           {activeTab === 'reports' && <ReportsPage />}
           {activeTab === 'payday' && <PaydayPage setActiveTab={setActiveTab} />}
-          {activeTab === 'obligations' && <ObligationsPage />}
-          {activeTab === 'utang' && <UtangPage />}
+          {activeTab === 'obligations' && <ObligationsPage setActiveTab={setActiveTab} />}
+          {activeTab === 'utang' && <UtangPage setActiveTab={setActiveTab} />}
           {activeTab === 'allowances' && <AllowancesPage />}
-          {activeTab === 'wishlist' && <WishlistPage />}
+          {activeTab === 'wishlist' && <WishlistPage setActiveTab={setActiveTab} />}
           {activeTab === 'savings' && <SavingsPage />}
           {activeTab === 'settings' && <SettingsPage setActiveTab={setActiveTab} />}
         </main>
@@ -74,6 +96,14 @@ export default function App() {
 
       <LogExpenseModal />
       <GlobalFeedbackModal />
+      <AuthModal />
+      {isOnboardingOpen && (
+        <FastTrackOnboardingModal
+          isOpen={isOnboardingOpen}
+          onClose={closeOnboarding}
+        />
+      )}
+      <InteractiveGuidedTour activeTab={activeTab} setActiveTab={setActiveTab} />
     </div>
   );
 }

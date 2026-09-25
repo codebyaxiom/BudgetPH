@@ -99,15 +99,21 @@ export async function getCycleBudgetMetrics(userId = 1) {
 
   const days_until_payday = getDaysUntilNextPayday(cycle.next_payday_date);
   const days_divisor = Math.max(1, days_until_payday);
-  const daily_budget = parseFloat((spendable_remaining / days_divisor).toFixed(2));
 
-  // Today's expenses
+  // Today's expenses in active cycle
   const todayStr = new Date().toISOString().split('T')[0];
   const [todayRows] = await pool.query(
-    `SELECT SUM(amount) as total FROM expenses WHERE user_id = ? AND expense_date = ?`,
-    [userId, todayStr]
+    `SELECT SUM(amount) as total FROM expenses 
+     WHERE user_id = ? AND expense_date = ? AND (payday_cycle_id = ? OR payday_cycle_id IS NULL)`,
+    [userId, todayStr, cycle.id]
   );
   const spent_today = parseFloat(todayRows[0]?.total || 0);
+
+  // Funds available at start of today before today's spending:
+  // Expenses before today: total_expenses - spent_today
+  const expenses_before_today = Math.max(0, total_expenses - spent_today);
+  const available_at_start_of_day = Math.max(0, wants_allocation - expenses_before_today);
+  const daily_budget = parseFloat((available_at_start_of_day / days_divisor).toFixed(2));
   const remaining_today = parseFloat((daily_budget - spent_today).toFixed(2));
 
   return {

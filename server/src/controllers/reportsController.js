@@ -2,7 +2,7 @@ import pool from '../config/db.js';
 
 export async function getAnalytics(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
 
     // 1. Category Expenses
     const [catRows] = await pool.query(

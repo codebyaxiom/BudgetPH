@@ -1,9 +1,9 @@
-﻿// dashboardController.js
+// dashboardController.js
 import { getUserFinancialSnapshot } from '../utils/calculator.js';
 
 export async function getDashboard(req, res) {
   try {
-    const userId = 1;
+    const userId = req.userId || req.user?.id || 1;
     const data = await getUserFinancialSnapshot(userId);
     res.json({ success: true, ...data });
   } catch (error) {
