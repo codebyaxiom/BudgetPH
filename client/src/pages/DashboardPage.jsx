@@ -1,15 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { useBudgetStore } from '../stores/useBudgetStore';
 import { useLanguageStore } from '../stores/useLanguageStore';
-import { Wallet, AlertTriangle, CheckCircle2, TrendingUp, ArrowRight, DollarSign, Clock, Sparkles, Receipt, PlusCircle, CreditCard, Bot, Edit3 } from 'lucide-react';
+import { 
+  Wallet, AlertTriangle, CheckCircle2, TrendingUp, ArrowRight, 
+  DollarSign, Clock, Sparkles, Receipt, PlusCircle, CreditCard, 
+  Bot, Edit3, Trash2, Utensils, Coffee, Car, ShoppingCart, Zap, Check
+} from 'lucide-react';
 import * as api from '../services/api';
 import { getBillDueStatus } from '../utils/billStatus';
 import { ReconcileModal } from '../components/common/ReconcileModal';
 
+const PRESET_EXPENSES = [
+  { labelEn: 'Lunch / Meal', labelTl: 'Tanghalian / Meal', amount: 120, category: 'food', mood: 'need', icon: Utensils },
+  { labelEn: 'Coffee / Snack', labelTl: 'Kape / Merienda', amount: 60, category: 'food', mood: 'want', icon: Coffee },
+  { labelEn: 'Commute / Fare', labelTl: 'Pamasahe / Gas', amount: 35, category: 'transportation', mood: 'need', icon: Car },
+  { labelEn: 'Grocery / Market', labelTl: 'Palengke / Store', amount: 300, category: 'food', mood: 'need', icon: ShoppingCart },
+];
+
 export function DashboardPage({ setActiveTab }) {
-  const { dashboardData, proactiveAlerts, isLoadingDashboard, loadDashboard, openExpenseModal } = useBudgetStore();
+  const { dashboardData, proactiveAlerts, isLoadingDashboard, loadDashboard, openExpenseModal, logQuickExpense } = useBudgetStore();
   const { language, t } = useLanguageStore();
+  const isTL = language === 'tl';
   const [isReconcileOpen, setIsReconcileOpen] = useState(false);
+
+  // Fast inline expense state
+  const [quickDesc, setQuickDesc] = useState('');
+  const [quickAmount, setQuickAmount] = useState('');
+  const [quickCategory, setQuickCategory] = useState('food');
+  const [quickMood, setQuickMood] = useState('need');
+  const [isSubmittingQuick, setIsSubmittingQuick] = useState(false);
+  const [presetSuccess, setPresetSuccess] = useState(null);
 
   useEffect(() => {
     loadDashboard();
@@ -18,7 +38,7 @@ export function DashboardPage({ setActiveTab }) {
   if (isLoadingDashboard && !dashboardData) {
     return (
       <div className="py-20 text-center text-slate-400 dark:text-slate-500">
-        <div className="w-10 h-10 border-4 border-green-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
         <p className="text-sm font-medium">Kinakalkula ang iyong budget data...</p>
       </div>
     );
@@ -43,6 +63,57 @@ export function DashboardPage({ setActiveTab }) {
     }
   };
 
+  const handleInlineQuickExpense = async (e) => {
+    e.preventDefault();
+    if (!quickDesc || !quickAmount || parseFloat(quickAmount) <= 0) return;
+
+    setIsSubmittingQuick(true);
+    try {
+      await logQuickExpense({
+        description: quickDesc.trim(),
+        amount: parseFloat(quickAmount),
+        category: quickCategory,
+        mood: quickMood,
+        expense_date: new Date().toISOString().split('T')[0]
+      });
+      setQuickDesc('');
+      setQuickAmount('');
+    } catch (err) {
+      alert(err.message || 'Nabigong magtala ng gastos.');
+    } finally {
+      setIsSubmittingQuick(false);
+    }
+  };
+
+  const handleTriggerPreset = async (preset) => {
+    setIsSubmittingQuick(true);
+    try {
+      await logQuickExpense({
+        description: isTL ? preset.labelTl : preset.labelEn,
+        amount: preset.amount,
+        category: preset.category,
+        mood: preset.mood,
+        expense_date: new Date().toISOString().split('T')[0]
+      });
+      setPresetSuccess(preset.labelEn);
+      setTimeout(() => setPresetSuccess(null), 2000);
+    } catch (err) {
+      alert(err.message || 'Nabigong itala ang preset.');
+    } finally {
+      setIsSubmittingQuick(false);
+    }
+  };
+
+  const handleDeleteExpense = async (id) => {
+    if (!confirm(isTL ? 'Sigurado ka bang nais mong tanggalin ang gastos na ito?' : 'Are you sure you want to delete this expense?')) return;
+    try {
+      await api.deleteExpense(id);
+      await loadDashboard();
+    } catch (err) {
+      alert(err.message || 'Failed to delete expense.');
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       
@@ -62,7 +133,7 @@ export function DashboardPage({ setActiveTab }) {
         className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden transition-all ${
         isOverspent
           ? 'bg-gradient-to-br from-red-600 via-rose-600 to-amber-700 dark:from-red-950 dark:via-rose-900 dark:to-slate-900 border border-red-500/30'
-          : 'bg-gradient-to-br from-green-600 via-emerald-600 to-teal-700 dark:from-emerald-950 dark:via-teal-900 dark:to-slate-900 border border-emerald-500/30'
+          : 'bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 dark:from-emerald-950 dark:via-teal-900 dark:to-slate-900 border border-emerald-500/30'
       }`}>
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
@@ -87,25 +158,25 @@ export function DashboardPage({ setActiveTab }) {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-emerald-900 font-bold rounded-xl text-xs shadow-md hover:bg-emerald-50 active:scale-95 transition cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>{language === 'tl' ? '+ Magtala ng Gastos' : '+ Log Expense'}</span>
+                <span>{isTL ? '+ Detalyadong Gastos' : '+ Detailed Log'}</span>
               </button>
 
               <button
                 data-tour="reconcile-cash"
                 onClick={() => setIsReconcileOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/30 hover:bg-emerald-500/45 text-white font-bold rounded-xl text-xs backdrop-blur-md border border-emerald-300/30 active:scale-95 transition cursor-pointer"
-                title={language === 'tl' ? 'I-update ang badyet sa totoong pera mo sa kamay' : 'Sync budget to actual cash in hand'}
+                title={isTL ? 'I-update ang badyet sa totoong pera mo sa kamay' : 'Sync budget to actual cash in hand'}
               >
                 <Wallet className="w-3.5 h-3.5 text-emerald-200 flex-shrink-0" />
-                <span>{language === 'tl' ? '💵 I-ayon sa Pera' : '💵 Update Cash'}</span>
+                <span>{isTL ? '💵 I-ayon sa Pera' : '💵 Update Cash'}</span>
               </button>
 
               <button
-                onClick={() => setActiveTab('obligations')}
+                onClick={() => setActiveTab('plan')}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white font-semibold rounded-xl text-xs backdrop-blur-md transition cursor-pointer"
               >
                 <CreditCard className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>{language === 'tl' ? 'Bayaran ang Bills' : 'Pay Due Bills'}</span>
+                <span>{isTL ? 'Bayaran ang Bills' : 'Pay Due Bills'}</span>
               </button>
 
               <button
@@ -113,7 +184,7 @@ export function DashboardPage({ setActiveTab }) {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-black/25 hover:bg-black/35 active:scale-95 text-white font-medium rounded-xl text-xs backdrop-blur-md transition cursor-pointer"
               >
                 <Bot className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" />
-                <span>{isOverspent ? (language === 'tl' ? 'Plano sa Pagbawi' : 'Recovery Plan') : (language === 'tl' ? 'Kumonsulta sa AI' : 'Ask AI Copilot')}</span>
+                <span>{isOverspent ? (isTL ? 'Plano sa Pagbawi' : 'Recovery Plan') : (isTL ? 'Kumonsulta sa AI' : 'Ask AI Copilot')}</span>
               </button>
             </div>
           </div>
@@ -130,7 +201,7 @@ export function DashboardPage({ setActiveTab }) {
                 <button
                   onClick={() => setIsReconcileOpen(true)}
                   className="p-1 hover:bg-white/20 rounded-md transition cursor-pointer text-white/90 hover:text-white"
-                  title={language === 'tl' ? 'I-edit / I-ayon sa totoong pera' : 'Edit / Reconcile with actual cash'}
+                  title={isTL ? 'I-edit / I-ayon sa totoong pera' : 'Edit / Reconcile with actual cash'}
                 >
                   <Edit3 className="w-3 h-3" />
                 </button>
@@ -148,6 +219,92 @@ export function DashboardPage({ setActiveTab }) {
         </div>
       </div>
 
+      {/* 1-Tap Quick Daily Expense Bar (Merges DailyPage rapid entry) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Zap className="w-4 h-4 text-amber-500" />
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 font-['Plus_Jakarta_Sans']">
+              {isTL ? '1-Tap Mabilisang Gastos (Quick Log)' : '1-Tap Rapid Expense Presets'}
+            </h3>
+          </div>
+          <span className="text-[11px] text-slate-400">
+            {isTL ? 'Pindutin para mabilisang maitala nang walang typed form' : 'Tap to log instantly without filling forms'}
+          </span>
+        </div>
+
+        {/* 1-Tap Presets Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {PRESET_EXPENSES.map((p, idx) => {
+            const Icon = p.icon;
+            const isJustAdded = presetSuccess === p.labelEn;
+            return (
+              <button
+                key={idx}
+                onClick={() => handleTriggerPreset(p)}
+                disabled={isSubmittingQuick}
+                className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
+                  isJustAdded
+                    ? 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/70 dark:border-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 text-slate-800 dark:text-slate-200 active:scale-95'
+                }`}
+              >
+                <div className="flex items-center gap-2 truncate">
+                  <div className="p-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex-shrink-0 shadow-2xs">
+                    {isJustAdded ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Icon className="w-3.5 h-3.5" />}
+                  </div>
+                  <div className="truncate">
+                    <p className="text-xs font-bold truncate leading-tight">{isTL ? p.labelTl : p.labelEn}</p>
+                    <p className="text-[10px] text-slate-400">₱{p.amount}</p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-slate-400 ml-1">+</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Inline Rapid Input Bar */}
+        <form onSubmit={handleInlineQuickExpense} className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center gap-2">
+          <input
+            type="text"
+            value={quickDesc}
+            onChange={(e) => setQuickDesc(e.target.value)}
+            placeholder={isTL ? 'Ano ang binili mo? (hal. Siopao, Jeep, Kape)' : 'What did you buy? (e.g. Snack, Jeep)'}
+            className="flex-1 w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-28">
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₱</span>
+              <input
+                type="number"
+                step="0.01"
+                value={quickAmount}
+                onChange={(e) => setQuickAmount(e.target.value)}
+                placeholder="Halaga"
+                className="w-full pl-6 pr-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+            <select
+              value={quickMood}
+              onChange={(e) => setQuickMood(e.target.value)}
+              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none"
+            >
+              <option value="need">Need (Kailangan)</option>
+              <option value="want">Want (Gusto)</option>
+              <option value="regret">Regret (Pagsisisi)</option>
+            </select>
+            <button
+              type="submit"
+              disabled={isSubmittingQuick || !quickDesc || !quickAmount}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs rounded-xl transition shadow-xs disabled:opacity-50 cursor-pointer flex-shrink-0"
+            >
+              {isSubmittingQuick ? '...' : (isTL ? '+ Itala' : '+ Log')}
+            </button>
+          </div>
+        </form>
+      </div>
+
       {/* Overbudget Recovery Banner */}
       {isOverspent && (
         <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
@@ -157,10 +314,10 @@ export function DashboardPage({ setActiveTab }) {
             </div>
             <div>
               <p className="text-xs font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wider">
-                {language === 'tl' ? 'Lampas sa Pang-Araw-Araw na Limit' : 'Over Daily Spendable Limit'}
+                {isTL ? 'Lampas sa Pang-Araw-Araw na Limit' : 'Over Daily Spendable Limit'}
               </p>
               <p className="text-xs text-rose-700 dark:text-rose-300">
-                {language === 'tl'
+                {isTL
                   ? `Lampas ka ng ₱${Math.abs(remainingToday).toLocaleString('en-PH', { minimumFractionDigits: 2 })} ngayong araw. Bawasan ang luho sa natitirang ${d.days_until_payday || 0} araw bago sumahod.`
                   : `You are over by ₱${Math.abs(remainingToday).toLocaleString('en-PH', { minimumFractionDigits: 2 })} today. Trim non-essentials across the remaining ${d.days_until_payday || 0} days to recover.`}
               </p>
@@ -171,7 +328,7 @@ export function DashboardPage({ setActiveTab }) {
             className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 flex-shrink-0 cursor-pointer self-start sm:self-center"
           >
             <Bot className="w-3.5 h-3.5" />
-            <span>{language === 'tl' ? 'Kausapin ang AI Copilot' : 'Get AI Recovery Plan'}</span>
+            <span>{isTL ? 'Kausapin ang AI Copilot' : 'Get AI Recovery Plan'}</span>
           </button>
         </div>
       )}
@@ -257,7 +414,7 @@ export function DashboardPage({ setActiveTab }) {
 
       </div>
 
-      {/* Two Columns: Upcoming Bills & Recent Expenses */}
+      {/* Two Columns: Upcoming Bills & Today / Recent Expenses */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Upcoming Bills */}
@@ -266,8 +423,8 @@ export function DashboardPage({ setActiveTab }) {
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-50 font-['Plus_Jakarta_Sans']">
               {t('upcoming_bills_title')}
             </h3>
-            <button onClick={() => setActiveTab('obligations')} className="text-xs font-bold text-green-700 dark:text-green-400 hover:text-green-800">
-              {t('manage_all')}
+            <button onClick={() => setActiveTab('plan')} className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800">
+              {isTL ? 'Lahat ng Bayarin →' : 'Manage All →'}
             </button>
           </div>
 
@@ -321,42 +478,53 @@ export function DashboardPage({ setActiveTab }) {
           </div>
         </div>
 
-        {/* Recent Expenses */}
+        {/* Recent & Today's Expenses Feed */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-50 font-['Plus_Jakarta_Sans']">
-              {t('recent_expenses')}
+              {isTL ? 'Mga Naitalang Gastos' : 'Recent Expenses'}
             </h3>
-            <button onClick={() => setActiveTab('daily')} className="text-xs font-bold text-green-700 dark:text-green-400 hover:text-green-800">
-              {t('daily_view')}
-            </button>
+            <span className="text-xs font-semibold text-slate-400">
+              {isTL ? `Kabuuang Nagastos: ₱${Number(spentToday).toLocaleString()}` : `Spent Today: ₱${Number(spentToday).toLocaleString()}`}
+            </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5 max-h-[360px] overflow-y-auto no-scrollbar pr-0.5">
             {d.recent_expenses?.length ? (
               d.recent_expenses.map((e) => (
-                <div key={e.id} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-800/40">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{e.description}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {e.expense_date} · <span className="capitalize font-medium">{e.category}</span>
+                <div key={e.id} className="group flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/60 dark:hover:bg-slate-800/70 transition">
+                  <div className="flex-1 min-w-0 pr-2">
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{e.description}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                      <span>{e.expense_date}</span>
+                      <span>·</span>
+                      <span className="capitalize font-medium">{e.category}</span>
                       {e.mood && (
-                        <span className={`ml-2 px-2 py-0.5 rounded text-[10px] font-bold ${
-                          e.mood === 'need' ? 'bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-300' :
-                          e.mood === 'want' ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
+                        <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                          e.mood === 'need' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' :
+                          e.mood === 'want' ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
                         }`}>
                           {e.mood}
                         </span>
                       )}
                     </p>
                   </div>
-                  <span className="text-sm font-black text-red-600 dark:text-red-400">
-                    -₱{Number(e.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                  </span>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-xs font-black text-rose-600 dark:text-rose-400">
+                      -₱{Number(e.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                    </span>
+                    <button
+                      onClick={() => handleDeleteExpense(e.id)}
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                      title={isTL ? 'Tanggalin ang gastos' : 'Delete expense'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))
             ) : (
-              <p className="text-xs text-slate-400 py-6 text-center">{t('no_expenses_logged')}</p>
+              <p className="text-xs text-slate-400 py-8 text-center">{t('no_expenses_logged')}</p>
             )}
           </div>
         </div>

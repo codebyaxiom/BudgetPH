@@ -598,29 +598,6 @@ export function AIChatPage({ setActiveTab }) {
         </div>
       </div>
 
-      {/* 2. Topic Channel Tabs */}
-      <div className="px-3 sm:px-6 py-2 bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto select-none no-scrollbar [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 flex-shrink-0">
-          Topic:
-        </span>
-        {CHANNELS.map((ch) => {
-          const isActive = ch.id === activeChannel;
-          return (
-            <button
-              key={ch.id}
-              onClick={() => handleChannelSwitch(ch.id)}
-              className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 flex-shrink-0 cursor-pointer ${
-                isActive
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200 dark:border-slate-700'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/50 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              <span className="text-xs">{ch.icon}</span>
-              <span className="text-[11px] sm:text-xs">{isTL ? ch.labelTl : ch.labelEn}</span>
-            </button>
-          );
-        })}
-      </div>
 
       {/* 3. Messages Stream */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 select-text">

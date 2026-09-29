@@ -17,18 +17,20 @@ export function Header({ activeTab, onOpenMobileMenu, setActiveTab }) {
   const currentUser = authUser || dashboardData?.user;
 
   const pageTitles = {
-    dashboard: t('dashboard'),
-    daily: t('daily'),
-    calendar: t('calendar'),
-    reports: t('reports'),
-    payday: t('payday'),
-    obligations: t('obligations'),
-    utang: t('utang_ledger'),
-    allowances: t('allowances'),
-    wishlist: t('wishlist'),
-    savings: t('savings'),
-    ai: t('ai_advisor'),
+    dashboard: t('today'),
+    plan: t('plan'),
+    trends: t('trends'),
+    ai: t('ai_copilot'),
     settings: t('settings'),
+    daily: t('today'),
+    calendar: t('trends'),
+    reports: t('trends'),
+    payday: t('plan'),
+    obligations: t('plan'),
+    utang: t('plan'),
+    allowances: t('plan'),
+    wishlist: t('plan'),
+    savings: t('plan'),
   };
 
   return (
@@ -43,17 +45,17 @@ export function Header({ activeTab, onOpenMobileMenu, setActiveTab }) {
         </button>
 
         <h1 className="text-sm sm:text-lg font-black text-slate-900 dark:text-slate-50 font-['Plus_Jakarta_Sans'] tracking-tight truncate max-w-[110px] xs:max-w-[170px] sm:max-w-none">
-          {pageTitles[activeTab] || 'Dashboard'}
+          {pageTitles[activeTab] || 'BudgetPH'}
         </h1>
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
         {activeCycle && (
           <button
-            onClick={() => setActiveTab && setActiveTab('payday')}
+            onClick={() => setActiveTab && setActiveTab('plan')}
             title={language === 'tl' 
-              ? `Aktibong Sahod Cut-off: ₱${Number(activeCycle.expected_amount).toLocaleString()} (I-click para sa Payday Simulator)` 
-              : `Active Payday Cut-off: ₱${Number(activeCycle.expected_amount).toLocaleString()} (Click to open Payday Simulator)`}
+              ? `Aktibong Sahod Cut-off: ₱${Number(activeCycle.expected_amount).toLocaleString()} (I-click para sa mga Plano)` 
+              : `Active Payday Cut-off: ₱${Number(activeCycle.expected_amount).toLocaleString()} (Click to open Financial Plan)`}
             className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/60 rounded-full text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-xs transition cursor-pointer"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>

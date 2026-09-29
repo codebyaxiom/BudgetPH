@@ -10,35 +10,25 @@ export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, 
   const { user: authUser, isAuthenticated, isGuestMode, exitGuestMode, openLoginModal, logout } = useAuthStore();
   const currentUser = authUser || dashboardData?.user;
 
+  const isTL = language === 'tl';
+
   const navGroups = [
     {
-      title: 'Overview & Daily Ops',
+      title: isTL ? 'Araw-araw at Badyet' : 'Daily & Budget',
       items: [
-        { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
-        { id: 'daily', label: t('daily'), icon: Wallet },
-        { id: 'calendar', label: t('calendar'), icon: Calendar },
-        { id: 'reports', label: t('reports'), icon: TrendingUp },
+        { id: 'dashboard', label: t('today'), icon: LayoutDashboard },
+        { id: 'plan', label: t('plan'), icon: Receipt },
       ]
     },
     {
-      title: 'Planning & Commitments',
+      title: isTL ? 'Talino at Ulat' : 'Intelligence & Trends',
       items: [
-        { id: 'payday', label: t('payday'), icon: CalendarDays },
-        { id: 'obligations', label: t('obligations'), icon: Receipt },
-        { id: 'utang', label: t('utang_ledger'), icon: Scale },
-        { id: 'allowances', label: t('allowances'), icon: Users },
-        { id: 'wishlist', label: t('wishlist'), icon: ShoppingBag },
-        { id: 'savings', label: t('savings'), icon: ShieldCheck },
+        { id: 'ai', label: t('ai_copilot'), icon: Bot, isAI: true },
+        { id: 'trends', label: t('trends'), icon: TrendingUp },
       ]
     },
     {
-      title: 'AI Intelligence & Tools',
-      items: [
-        { id: 'ai', label: t('ai_advisor'), icon: Bot, isAI: true },
-      ]
-    },
-    {
-      title: 'Settings',
+      title: isTL ? 'Sistema' : 'System',
       items: [
         { id: 'settings', label: t('settings'), icon: Settings },
       ]

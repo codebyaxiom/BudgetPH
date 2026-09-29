@@ -4,15 +4,8 @@ import { Header } from './components/layout/Header';
 import { LogExpenseModal } from './components/common/LogExpenseModal';
 import { FastTrackOnboardingModal } from './components/common/FastTrackOnboardingModal';
 import { DashboardPage } from './pages/DashboardPage';
-import { DailyPage } from './pages/DailyPage';
-import { CalendarPage } from './pages/CalendarPage';
-import { ReportsPage } from './pages/ReportsPage';
-import { PaydayPage } from './pages/PaydayPage';
-import { ObligationsPage } from './pages/ObligationsPage';
-import { UtangPage } from './pages/UtangPage';
-import { AllowancesPage } from './pages/AllowancesPage';
-import { SavingsPage } from './pages/SavingsPage';
-import { WishlistPage } from './pages/WishlistPage';
+import { PlanPage } from './pages/PlanPage';
+import { TrendsPage } from './pages/TrendsPage';
 import { AIChatPage } from './pages/AIChatPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { GlobalFeedbackModal } from './components/common/GlobalFeedbackModal';
@@ -21,16 +14,42 @@ import { AuthPage } from './pages/AuthPage';
 import { InteractiveGuidedTour } from './components/tour/InteractiveGuidedTour';
 import { useBudgetStore } from './stores/useBudgetStore';
 import { useAuthStore } from './stores/useAuthStore';
+import { useLanguageStore } from './stores/useLanguageStore';
 import { useTourStore } from './stores/useTourStore';
+import { LayoutDashboard, Receipt, Bot, TrendingUp, Settings } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [planSubTab, setPlanSubTab] = useState('bills');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const { isOnboardingOpen, closeOnboarding, checkOnboardingStatus } = useBudgetStore();
   const { checkAuth, isAuthenticated, isGuestMode } = useAuthStore();
+  const { language, t } = useLanguageStore();
   const { checkTourAutoPrompt } = useTourStore();
+  const isTL = language === 'tl';
+
+  // Smart router helper that handles legacy routes smoothly
+  const handleNavigate = (tab, options = {}) => {
+    if (['obligations', 'utang', 'payday', 'savings', 'allowances', 'wishlist'].includes(tab)) {
+      setPlanSubTab(tab === 'obligations' ? 'bills' : tab);
+      setActiveTab('plan');
+      return;
+    }
+    if (['calendar', 'reports'].includes(tab)) {
+      setActiveTab('trends');
+      return;
+    }
+    if (tab === 'daily') {
+      setActiveTab('dashboard');
+      return;
+    }
+    if (options.subTab) {
+      setPlanSubTab(options.subTab);
+    }
+    setActiveTab(tab);
+  };
 
   useEffect(() => {
     checkAuth();
@@ -68,7 +87,7 @@ export default function App() {
     <div className="h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-['DM_Sans'] transition-colors duration-200">
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleNavigate}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
@@ -76,22 +95,69 @@ export default function App() {
       />
       
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all">
-        <Header activeTab={activeTab} setActiveTab={setActiveTab} onOpenMobileMenu={() => setIsMobileSidebarOpen(true)} />
+        <Header activeTab={activeTab} setActiveTab={handleNavigate} onOpenMobileMenu={() => setIsMobileSidebarOpen(true)} />
         
-        <main className={`flex-1 min-w-0 ${isAIChat ? 'h-[calc(100vh-4rem)] p-0 overflow-hidden flex flex-col' : 'overflow-y-auto max-w-7xl w-full mx-auto px-4 sm:px-8 py-6'}`}>
-          {activeTab === 'ai' && <AIChatPage setActiveTab={setActiveTab} />}
-          {activeTab === 'dashboard' && <DashboardPage setActiveTab={setActiveTab} />}
-          {activeTab === 'daily' && <DailyPage />}
-          {activeTab === 'calendar' && <CalendarPage setActiveTab={setActiveTab} />}
-          {activeTab === 'reports' && <ReportsPage />}
-          {activeTab === 'payday' && <PaydayPage setActiveTab={setActiveTab} />}
-          {activeTab === 'obligations' && <ObligationsPage setActiveTab={setActiveTab} />}
-          {activeTab === 'utang' && <UtangPage setActiveTab={setActiveTab} />}
-          {activeTab === 'allowances' && <AllowancesPage />}
-          {activeTab === 'wishlist' && <WishlistPage setActiveTab={setActiveTab} />}
-          {activeTab === 'savings' && <SavingsPage />}
-          {activeTab === 'settings' && <SettingsPage setActiveTab={setActiveTab} />}
+        <main className={`flex-1 min-w-0 ${isAIChat ? 'h-[calc(100vh-4rem)] p-0 overflow-hidden flex flex-col' : 'overflow-y-auto max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 pb-20 md:pb-6'}`}>
+          {activeTab === 'ai' && <AIChatPage setActiveTab={handleNavigate} />}
+          {activeTab === 'dashboard' && <DashboardPage setActiveTab={handleNavigate} />}
+          {activeTab === 'plan' && <PlanPage setActiveTab={handleNavigate} initialTab={planSubTab} />}
+          {activeTab === 'trends' && <TrendsPage setActiveTab={handleNavigate} />}
+          {activeTab === 'settings' && <SettingsPage setActiveTab={handleNavigate} />}
+          
+          {/* Legacy fallback routes routed seamlessly through 4 pillars */}
+          {activeTab === 'daily' && <DashboardPage setActiveTab={handleNavigate} />}
+          {['obligations', 'utang', 'payday', 'savings', 'allowances', 'wishlist'].includes(activeTab) && (
+            <PlanPage setActiveTab={handleNavigate} initialTab={activeTab === 'obligations' ? 'bills' : activeTab} />
+          )}
+          {['calendar', 'reports'].includes(activeTab) && (
+            <TrendsPage setActiveTab={handleNavigate} initialTab={activeTab} />
+          )}
         </main>
+
+        {/* Mobile Bottom Navigation Bar (4 Pillars for 1-Thumb Reach) */}
+        {!isAIChat && (
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-2 shadow-lg">
+            <button
+              onClick={() => handleNavigate('dashboard')}
+              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
+                activeTab === 'dashboard' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span className="text-[10px]">{t('today')}</span>
+            </button>
+
+            <button
+              onClick={() => handleNavigate('plan')}
+              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
+                activeTab === 'plan' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <Receipt className="w-4 h-4" />
+              <span className="text-[10px]">{t('plan')}</span>
+            </button>
+
+            <button
+              onClick={() => handleNavigate('ai')}
+              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
+                activeTab === 'ai' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <Bot className="w-4 h-4 text-emerald-500" />
+              <span className="text-[10px]">{t('ai_copilot')}</span>
+            </button>
+
+            <button
+              onClick={() => handleNavigate('trends')}
+              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
+                activeTab === 'trends' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <TrendingUp className="w-4 h-4" />
+              <span className="text-[10px]">{t('trends')}</span>
+            </button>
+          </nav>
+        )}
       </div>
 
       <LogExpenseModal />
@@ -103,7 +169,7 @@ export default function App() {
           onClose={closeOnboarding}
         />
       )}
-      <InteractiveGuidedTour activeTab={activeTab} setActiveTab={setActiveTab} />
+      <InteractiveGuidedTour activeTab={activeTab} setActiveTab={handleNavigate} />
     </div>
   );
 }
