@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, Sun, Moon, PlusCircle, Globe, LogIn, LogOut, User, ArrowLeft, HelpCircle } from 'lucide-react';
+import { Menu, Sun, Moon, PlusCircle, LogIn, LogOut, User, ArrowLeft, HelpCircle } from 'lucide-react';
 import { useBudgetStore } from '../../stores/useBudgetStore';
 import { useThemeStore } from '../../stores/useThemeStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
@@ -9,7 +9,7 @@ import { useTourStore } from '../../stores/useTourStore';
 export function Header({ activeTab, onOpenMobileMenu, setActiveTab }) {
   const { dashboardData, openExpenseModal } = useBudgetStore();
   const { theme, toggleTheme } = useThemeStore();
-  const { language, setLanguage, toggleLanguage, t } = useLanguageStore();
+  const { language, setLanguage, t } = useLanguageStore();
   const { user: authUser, isAuthenticated, isGuestMode, exitGuestMode, openLoginModal, logout } = useAuthStore();
   const { replayTour } = useTourStore();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);

@@ -11,14 +11,6 @@ import { useLanguageStore } from '../stores/useLanguageStore';
 import { parseMarkdown } from '../utils/markdownParser';
 import { ConversationalOnboardingCard } from '../components/common/ConversationalOnboardingCard';
 
-const CHANNELS = [
-  { id: 'general', icon: '🌟', labelEn: 'All-in-One', labelTl: 'Lahat (General)', color: 'emerald' },
-  { id: 'wants', icon: '🛍️', labelEn: 'Wants & Wishlist', labelTl: 'Wants at Wishlist', color: 'rose' },
-  { id: 'obligations', icon: '⚡', labelEn: 'Bills & Debts', labelTl: 'Bills at Utang', color: 'amber' },
-  { id: 'payday', icon: '💰', labelEn: 'Sahod & Payday', labelTl: 'Sahod at Payday', color: 'blue' },
-  { id: 'allowances', icon: '👨‍👩‍👧', labelEn: 'Family Allowances', labelTl: 'Baon at Pamilya', color: 'purple' },
-  { id: 'savings', icon: '🏦', labelEn: 'Savings & Goals', labelTl: 'Ipon at Emergency', color: 'teal' },
-];
 
 export function AIChatPage({ setActiveTab }) {
   const { dashboardData, loadDashboard } = useBudgetStore();
@@ -279,10 +271,6 @@ export function AIChatPage({ setActiveTab }) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isThinking]);
 
-  const handleChannelSwitch = (channelId) => {
-    if (channelId === activeChannel) return;
-    setActiveChannel(channelId);
-  };
 
   const handleStopGeneration = () => {
     if (abortControllerRef.current) {

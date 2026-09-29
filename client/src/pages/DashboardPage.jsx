@@ -45,7 +45,6 @@ export function DashboardPage({ setActiveTab }) {
   }
 
   const d = dashboardData || {};
-  const activeCycle = d.active_cycle;
   const remainingToday = d.remaining_today || 0;
   const dailyBudget = d.daily_budget || 0;
   const spentToday = d.spent_today || 0;
@@ -286,9 +285,21 @@ export function DashboardPage({ setActiveTab }) {
               />
             </div>
             <select
+              value={quickCategory}
+              onChange={(e) => setQuickCategory(e.target.value)}
+              className="px-2 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none"
+            >
+              <option value="food">🍔 Pagkain (Food)</option>
+              <option value="transportation">🚗 Pamasahe (Transpo)</option>
+              <option value="utilities">⚡ Utilities</option>
+              <option value="shopping">🛍️ Luho (Shopping)</option>
+              <option value="health">💊 Kalusugan (Health)</option>
+              <option value="other">📦 Iba pa (Other)</option>
+            </select>
+            <select
               value={quickMood}
               onChange={(e) => setQuickMood(e.target.value)}
-              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none"
+              className="px-2 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none"
             >
               <option value="need">Need (Kailangan)</option>
               <option value="want">Want (Gusto)</option>

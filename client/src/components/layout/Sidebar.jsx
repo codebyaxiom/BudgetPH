@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, CalendarDays, Calendar, Receipt, Wallet, Users, Bot, TrendingUp, ShieldCheck, ShoppingBag, Settings, PanelLeftClose, Sparkles, Scale, LogIn, LogOut, ArrowLeft } from 'lucide-react';
+import { LayoutDashboard, Receipt, Bot, TrendingUp, Settings, PanelLeftClose, Sparkles, LogIn, LogOut, ArrowLeft } from 'lucide-react';
 import { useBudgetStore } from '../../stores/useBudgetStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
 import { useAuthStore } from '../../stores/useAuthStore';
