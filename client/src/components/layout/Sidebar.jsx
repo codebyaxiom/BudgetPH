@@ -6,7 +6,7 @@ import { useAuthStore } from '../../stores/useAuthStore';
 
 export function Sidebar({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen }) {
   const { dashboardData } = useBudgetStore();
-  const { t } = useLanguageStore();
+  const { language, t } = useLanguageStore();
   const { user: authUser, isAuthenticated, isGuestMode, exitGuestMode, openLoginModal, logout } = useAuthStore();
   const currentUser = authUser || dashboardData?.user;
 
