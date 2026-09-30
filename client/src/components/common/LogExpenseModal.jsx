@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, DollarSign, CheckCircle } from 'lucide-react';
+import { X, DollarSign, CheckCircle, Clipboard } from 'lucide-react';
 import { useBudgetStore } from '../../stores/useBudgetStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
 
@@ -14,6 +14,57 @@ export function LogExpenseModal() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isExpenseModalOpen) return null;
+
+  const handlePasteSMS = async () => {
+    let text = '';
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        text = await navigator.clipboard.readText();
+      }
+    } catch {
+      // Fallback if browser permission is blocked
+    }
+
+    if (!text) {
+      text = prompt(language === 'tl' 
+        ? 'I-paste dito ang text o SMS ng GCash, Maya, o bangko:' 
+        : 'Paste your GCash, Maya, or bank SMS notification here:');
+    }
+
+    if (!text) return;
+
+    // 1. Amount matching (PHP 150.00, Php 500, ₱250, etc.)
+    const amtMatch = text.match(/(?:PHP|Php|₱|\bPHP\b)\s*([0-9,]+(?:\.[0-9]{2})?)/i) 
+      || text.match(/(?:amount of|total of|amounting to)\s*(?:PHP|Php|₱)?\s*([0-9,]+(?:\.[0-9]{2})?)/i)
+      || text.match(/([0-9,]+\.[0-9]{2})/);
+
+    // 2. Merchant / Payee matching
+    const merchMatch = text.match(/(?:paid|sent)\s+(?:PHP|Php|₱)?\s*[0-9,.]+\s+(?:of|to)\s+([^.,\n]+?)(?:\s+(?:using|via|on|ref|with)|[.,\n]|$)/i)
+      || text.match(/(?:at|to)\s+([A-Za-z0-9\s&-]{3,30}?)(?:\s+(?:on|ref|using|\.)|\n|$)/i);
+
+    if (amtMatch) {
+      setAmount(amtMatch[1].replace(/,/g, ''));
+    }
+    if (merchMatch) {
+      setDescription(merchMatch[1].trim());
+    }
+
+    // Auto-detect category
+    const combined = (text + ' ' + (merchMatch?.[1] || '')).toLowerCase();
+    if (/grab|angkas|moveit|joyride|mrt|lrt|jeep|taxi|toll|easytrip|autosweep/i.test(combined)) {
+      setCategory('transport');
+    } else if (/supermarket|puregold|robinsons|waltermart|palengke|grocery/i.test(combined)) {
+      setCategory('groceries');
+    } else if (/meralco|maynilad|water|pldt|globe|smart|converge|load|bill/i.test(combined)) {
+      setCategory('utilities');
+    } else if (/mercury|watson|generics|hospital|clinic|pharmacy/i.test(combined)) {
+      setCategory('medical');
+    } else if (/shopee|lazada|tiktok|cinema|netflix|game/i.test(combined)) {
+      setCategory('entertainment');
+    } else {
+      setCategory('food');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -64,6 +115,16 @@ export function LogExpenseModal() {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           
+          {/* 1-Tap GCash / Maya SMS Paste Auto-Fill */}
+          <button
+            type="button"
+            onClick={handlePasteSMS}
+            className="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Clipboard className="w-3.5 h-3.5" />
+            <span>{language === 'tl' ? 'I-paste ang GCash / Maya SMS (Auto-Fill)' : 'Paste GCash / Maya SMS (Auto-Fill)'}</span>
+          </button>
+
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
               {t('description_label')}

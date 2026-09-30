@@ -16,7 +16,7 @@ import { useBudgetStore } from './stores/useBudgetStore';
 import { useAuthStore } from './stores/useAuthStore';
 import { useLanguageStore } from './stores/useLanguageStore';
 import { useTourStore } from './stores/useTourStore';
-import { LayoutDashboard, Receipt, Bot, TrendingUp, Settings } from 'lucide-react';
+import { LayoutDashboard, Receipt, Bot, TrendingUp, Settings, Plus } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -24,7 +24,7 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  const { isOnboardingOpen, closeOnboarding, checkOnboardingStatus } = useBudgetStore();
+  const { isOnboardingOpen, closeOnboarding, checkOnboardingStatus, openExpenseModal } = useBudgetStore();
   const { checkAuth, isAuthenticated, isGuestMode } = useAuthStore();
   const { language, t } = useLanguageStore();
   const { checkTourAutoPrompt } = useTourStore();
@@ -114,13 +114,13 @@ export default function App() {
           )}
         </main>
 
-        {/* Mobile Bottom Navigation Bar (4 Pillars for 1-Thumb Reach) */}
+        {/* Mobile Bottom Navigation Bar (4 Pillars + Raised Center Quick-Add) */}
         {!isAIChat && (
-          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-2 shadow-lg">
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-2 shadow-lg">
             <button
               onClick={() => handleNavigate('dashboard')}
-              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
-                activeTab === 'dashboard' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition cursor-pointer ${
+                activeTab === 'dashboard' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
               }`}
             >
               <LayoutDashboard className="w-4 h-4" />
@@ -129,18 +129,28 @@ export default function App() {
 
             <button
               onClick={() => handleNavigate('plan')}
-              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
-                activeTab === 'plan' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition cursor-pointer ${
+                activeTab === 'plan' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
               }`}
             >
               <Receipt className="w-4 h-4" />
               <span className="text-[10px]">{t('plan')}</span>
             </button>
 
+            {/* Elevated Center Quick-Add Floating Button */}
+            <button
+              onClick={openExpenseModal}
+              aria-label="Quick Log Expense"
+              className="flex items-center justify-center -mt-5 w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-lg shadow-emerald-600/30 transition-all cursor-pointer ring-4 ring-slate-50 dark:ring-slate-950"
+              title={isTL ? 'Mabilisang magtala ng gastos' : 'Quick Log Expense'}
+            >
+              <Plus className="w-6 h-6 stroke-[2.5]" />
+            </button>
+
             <button
               onClick={() => handleNavigate('ai')}
-              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
-                activeTab === 'ai' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition cursor-pointer ${
+                activeTab === 'ai' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
               }`}
             >
               <Bot className="w-4 h-4 text-emerald-500" />
@@ -149,8 +159,8 @@ export default function App() {
 
             <button
               onClick={() => handleNavigate('trends')}
-              className={`flex flex-col items-center gap-0.5 py-1 px-3 rounded-xl transition cursor-pointer ${
-                activeTab === 'trends' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600'
+              className={`flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition cursor-pointer ${
+                activeTab === 'trends' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
               }`}
             >
               <TrendingUp className="w-4 h-4" />

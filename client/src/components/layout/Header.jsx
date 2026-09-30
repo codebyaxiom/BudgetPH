@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Menu, Sun, Moon, PlusCircle, LogIn, LogOut, User, ArrowLeft, HelpCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Menu, Sun, Moon, PlusCircle, LogIn, LogOut, User, ArrowLeft, HelpCircle, Download } from 'lucide-react';
 import { useBudgetStore } from '../../stores/useBudgetStore';
 import { useThemeStore } from '../../stores/useThemeStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
@@ -13,6 +13,26 @@ export function Header({ activeTab, onOpenMobileMenu, setActiveTab }) {
   const { user: authUser, isAuthenticated, isGuestMode, exitGuestMode, openLoginModal, logout } = useAuthStore();
   const { replayTour } = useTourStore();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleInstall = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if (choice?.outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  };
+
   const activeCycle = dashboardData?.active_cycle;
   const currentUser = authUser || dashboardData?.user;
 
@@ -113,6 +133,18 @@ export function Header({ activeTab, onOpenMobileMenu, setActiveTab }) {
           <HelpCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
           <span className="hidden xl:inline">{t('tour_nav_btn')}</span>
         </button>
+
+        {/* PWA Install App Button */}
+        {deferredPrompt && (
+          <button
+            onClick={handleInstall}
+            title={language === 'tl' ? 'I-install ang app sa phone' : 'Install app to phone'}
+            className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold shadow-xs animate-pulse"
+          >
+            <Download className="w-4 h-4 flex-shrink-0" />
+            <span className="hidden sm:inline">{language === 'tl' ? 'I-install' : 'Install'}</span>
+          </button>
+        )}
 
         {/* User Account / Auth Status */}
         {isAuthenticated ? (

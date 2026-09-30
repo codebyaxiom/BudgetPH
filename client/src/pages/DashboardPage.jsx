@@ -4,7 +4,7 @@ import { useLanguageStore } from '../stores/useLanguageStore';
 import { 
   Wallet, AlertTriangle, CheckCircle2, ArrowRight, 
   Sparkles, PlusCircle, CreditCard, Bot, Edit3, Trash2, 
-  Utensils, Coffee, Car, ShoppingCart, Zap, Check, ChevronDown, ChevronUp
+  Utensils, Coffee, Car, ShoppingCart, Zap, Check, ChevronDown, ChevronUp, Calculator
 } from 'lucide-react';
 import * as api from '../services/api';
 import { getBillDueStatus } from '../utils/billStatus';
@@ -23,6 +23,7 @@ export function DashboardPage({ setActiveTab }) {
   const isTL = language === 'tl';
   const [isReconcileOpen, setIsReconcileOpen] = useState(false);
   const [showCustomInput, setShowCustomInput] = useState(false);
+  const [showMathBreakdown, setShowMathBreakdown] = useState(false);
 
   // Fast inline expense state
   const [quickDesc, setQuickDesc] = useState('');
@@ -50,6 +51,9 @@ export function DashboardPage({ setActiveTab }) {
   const dailyBudget = d.daily_budget || 0;
   const spentToday = d.spent_today || 0;
   const isOverspent = remainingToday < 0;
+  const overspentAmount = Math.abs(remainingToday);
+  const remainingDays = Math.max(1, (d.days_until_payday || 1) - 1);
+  const adjustedDaily = Math.max(0, ((d.spendable_remaining || 0) - (isOverspent ? overspentAmount : 0)) / remainingDays);
 
   const handleMarkPaid = async (obId) => {
     try {
@@ -205,30 +209,83 @@ export function DashboardPage({ setActiveTab }) {
         </div>
       </div>
 
-      {/* 3. Overbudget Recovery Banner (Only renders when needed) */}
+      {/* 2b. Collapsible "Tingnan ang Kwenta" Accordion */}
+      <div className="-mt-3 mb-1 flex justify-end">
+        <button
+          onClick={() => setShowMathBreakdown(prev => !prev)}
+          className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center gap-1 cursor-pointer"
+        >
+          <Calculator className="w-3.5 h-3.5" />
+          <span>{showMathBreakdown ? (isTL ? 'Itago ang Kwenta' : 'Hide Math Breakdown') : (isTL ? 'Paano ito kinalkula? (Tingnan ang Kwenta)' : 'How is this calculated? (See Breakdown)')}</span>
+          {showMathBreakdown ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        </button>
+      </div>
+
+      {showMathBreakdown && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs text-xs space-y-2.5 animate-in fade-in duration-200">
+          <p className="font-bold text-slate-800 dark:text-slate-200 text-xs flex items-center gap-1.5">
+            <span>🧮</span>
+            <span>{isTL ? 'Kalkulasyon ng Iyong Pang-Araw-Araw na Badyet' : 'Your Daily Allowance Calculation'}</span>
+          </p>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5">
+              <div className="flex justify-between">
+                <span>{isTL ? 'Sahod sa Cut-off' : 'Cycle Income'}:</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">₱{Number(d.active_cycle?.expected_amount || d.income_schedule?.amount || 0).toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-rose-600 dark:text-rose-400">
+                <span>{isTL ? '- Nakalaan sa Bills & Utang' : '- Reserved for Bills & Debt'}:</span>
+                <span>-₱{Number(d.active_cycle?.allocation_obligations || d.obligations_sum || 0).toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-blue-600 dark:text-blue-400">
+                <span>{isTL ? '- Nakalaan sa Ipon & Baon' : '- Savings & Allowances'}:</span>
+                <span>-₱{Number((d.active_cycle?.allocation_savings || 0) + (d.active_cycle?.allocation_allowances || 0)).toLocaleString()}</span>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5">
+              <div className="flex justify-between">
+                <span>{isTL ? 'Ligtas na Panggastos (Net)' : 'Cycle Net Spendable'}:</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">₱{Number(d.spendable_remaining || 0).toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-slate-500">
+                <span>{isTL ? '÷ Natitirang Araw sa Cut-off' : '÷ Days Left in Cycle'}:</span>
+                <span className="font-bold">{Math.max(1, d.days_until_payday || 0)} {isTL ? 'araw' : 'days'}</span>
+              </div>
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-1.5 flex justify-between font-bold text-slate-900 dark:text-slate-100">
+                <span>{isTL ? '= Pang-Araw-Araw Mo' : '= Your Daily Budget'}:</span>
+                <span className="text-emerald-600 dark:text-emerald-400 text-xs">₱{Number(dailyBudget).toLocaleString()}/day</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. "Bawi Bukas" Compassionate Overspend Recovery Banner */}
       {isOverspent && (
-        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
+        <div className="bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-rose-600 text-white rounded-xl flex-shrink-0">
-              <AlertTriangle className="w-5 h-5" />
+            <div className="p-2.5 bg-amber-500 text-white rounded-xl flex-shrink-0">
+              <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-rose-900 dark:text-rose-200 uppercase tracking-wider">
-                {isTL ? 'Lampas sa Pang-Araw-Araw na Limit' : 'Over Daily Spendable Limit'}
+              <p className="text-xs font-black text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                {isTL ? '💡 Bawi Bukas: Auto-Adjusted Badyet' : '💡 Recovery Forecast: Auto-Adjusted'}
               </p>
-              <p className="text-xs text-rose-700 dark:text-rose-300">
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
                 {isTL
-                  ? `Lampas ka ng ₱${Math.abs(remainingToday).toLocaleString('en-PH', { minimumFractionDigits: 2 })} ngayong araw. Bawasan ang luho sa natitirang ${d.days_until_payday || 0} araw bago sumahod.`
-                  : `You are over by ₱${Math.abs(remainingToday).toLocaleString('en-PH', { minimumFractionDigits: 2 })} today. Trim non-essentials across the remaining ${d.days_until_payday || 0} days to recover.`}
+                  ? `Lampas ka ng ₱${overspentAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })} ngayong araw. Walang problema! Naka-adjust na ang susunod mong ${remainingDays} araw sa ₱${adjustedDaily.toLocaleString('en-PH', { minimumFractionDigits: 2 })}/araw para ligtas ka pa rin hanggang sweldo.`
+                  : `You are over by ₱${overspentAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })} today. No worries! Your allowance for the next ${remainingDays} days is auto-adjusted to ₱${adjustedDaily.toLocaleString('en-PH', { minimumFractionDigits: 2 })}/day so you stay safe until payday.`}
               </p>
             </div>
           </div>
           <button
             onClick={() => setActiveTab('ai')}
-            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 flex-shrink-0 cursor-pointer self-start sm:self-center"
+            className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 flex-shrink-0 cursor-pointer self-start sm:self-center"
           >
             <Bot className="w-3.5 h-3.5" />
-            <span>{isTL ? 'Kausapin ang AI Copilot' : 'Get AI Recovery Plan'}</span>
+            <span>{isTL ? 'Tipid Tips sa Copilot' : 'Copilot Tips'}</span>
           </button>
         </div>
       )}
