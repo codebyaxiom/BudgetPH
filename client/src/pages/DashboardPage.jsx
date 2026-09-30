@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import * as api from '../services/api';
 import { getBillDueStatus } from '../utils/billStatus';
+import { getPaydayBadgeInfo } from '../utils/phFinance';
 import { ReconcileModal } from '../components/common/ReconcileModal';
 
 const PRESET_EXPENSES = [
@@ -47,12 +48,14 @@ export function DashboardPage({ setActiveTab }) {
   }
 
   const d = dashboardData || {};
+  const paydaySchedule = d.user?.payday_schedule || '15/30';
+  const paydayInfo = getPaydayBadgeInfo(new Date(), paydaySchedule, isTL);
   const remainingToday = d.remaining_today || 0;
   const dailyBudget = d.daily_budget || 0;
   const spentToday = d.spent_today || 0;
   const isOverspent = remainingToday < 0;
   const overspentAmount = Math.abs(remainingToday);
-  const remainingDays = Math.max(1, (d.days_until_payday || 1) - 1);
+  const remainingDays = Math.max(1, (d.days_until_payday ?? paydayInfo.daysRemaining) - 1);
   const adjustedDaily = Math.max(0, ((d.spendable_remaining || 0) - (isOverspent ? overspentAmount : 0)) / remainingDays);
 
   const handleMarkPaid = async (obId) => {
@@ -135,10 +138,10 @@ export function DashboardPage({ setActiveTab }) {
           </p>
         </div>
 
-        {/* Subtle Payday Countdown Pill */}
-        <div data-tour="active-cycle" className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-2xs">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>{d.days_until_payday || 0} {isTL ? 'araw bago sumahod' : 'days to payday'}</span>
+        {/* Dynamic Payday Countdown Pill */}
+        <div data-tour="active-cycle" className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-2xs">
+          <span className={`w-2 h-2 rounded-full ${paydayInfo.isPaydaySoon ? 'bg-amber-500 animate-bounce' : 'bg-emerald-500 animate-pulse'}`}></span>
+          <span>{paydayInfo.label} ({paydayInfo.formattedDate})</span>
         </div>
       </div>
 
@@ -203,7 +206,7 @@ export function DashboardPage({ setActiveTab }) {
               ></div>
             </div>
             <p className="text-[11px] opacity-75 text-right mt-0.5">
-              {d.days_until_payday || 0} {isTL ? 'araw pa bago sumahod' : 'days until payday'}
+              {d.days_until_payday ?? paydayInfo.daysRemaining} {isTL ? 'araw pa bago sumahod' : 'days until payday'}
             </p>
           </div>
         </div>
